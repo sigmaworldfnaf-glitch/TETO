@@ -1,0 +1,127 @@
+package com.teto.app
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
+import android.net.TrafficStats
+import android.os.BatteryManager
+import android.os.Bundle
+import android.os.Debug
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+
+class MainActivity : Activity() {
+
+    private lateinit var web: WebView
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var ativa = false
+    private var bateriaInicio = -1
+
+    private var ultimoRelogio = 0L
+    private var ultimoCpuMs = 0L
+    private var ultimoBytes = -1L
+
+    private val laco = object : Runnable {
+        override fun run() {
+            enviar()
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    inner class Ponte {
+        @JavascriptInterface
+        fun setAtiva(valor: Boolean) {
+            runOnUiThread {
+                ativa = valor
+                bateriaInicio = if (valor) nivelBateria() else -1
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.setBackgroundColor(Color.BLACK)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.addJavascriptInterface(Ponte(), "TetoNative")
+        web.loadUrl("file:///android_asset/web/index.html")
+        setContentView(web)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ultimoRelogio = 0L
+        ultimoBytes = -1L
+        handler.post(laco)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(laco)
+        super.onPause()
+    }
+
+    override fun onBackPressed() {
+        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    private fun nivelBateria(): Int {
+        val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return -1
+        val nivel = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val escala = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        return if (nivel < 0 || escala <= 0) -1 else nivel * 100 / escala
+    }
+
+    private fun enviar() {
+        val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        val total = mi.totalMem / 1048576.0
+        val livre = mi.availMem / 1048576.0
+
+        val pm = Debug.MemoryInfo()
+        Debug.getMemoryInfo(pm)
+        val teto = pm.totalPss / 1024.0
+
+        val agora = SystemClock.elapsedRealtime()
+        val cpuMs = Process.getElapsedCpuTime()
+        val dt = (agora - ultimoRelogio).coerceAtLeast(1L)
+
+        val cpu = if (ultimoRelogio == 0L) 0.0
+        else ((cpuMs - ultimoCpuMs) * 100.0 / dt).coerceIn(0.0, 100.0)
+
+        val uid = Process.myUid()
+        val rx = TrafficStats.getUidRxBytes(uid)
+        val tx = TrafficStats.getUidTxBytes(uid)
+        var kbps = 0.0
+        if (rx != TrafficStats.UNSUPPORTED.toLong() && tx != TrafficStats.UNSUPPORTED.toLong()) {
+            val bytes = rx + tx
+            if (ultimoBytes >= 0L && ultimoRelogio != 0L) {
+                kbps = ((bytes - ultimoBytes) / 1024.0 / (dt / 1000.0)).coerceAtLeast(0.0)
+            }
+            ultimoBytes = bytes
+        }
+
+        var gasta = 0.0
+        if (ativa && bateriaInicio >= 0) {
+            val agoraNivel = nivelBateria()
+            if (agoraNivel >= 0) gasta = (bateriaInicio - agoraNivel).coerceAtLeast(0).toDouble()
+        }
+
+        ultimoRelogio = agora
+        ultimoCpuMs = cpuMs
+
+        val rede = minOf(100.0, kbps / 10.0)
+        val js = "window.TetoStats&&TetoStats.update({" +
+                "ramTeto:$teto,ramLivre:$livre,ramTotal:$total," +
+                "cpu:$cpu,bateria:$gasta,rede:$rede,redeKbps:$kbps})"
+        web.evaluateJavascript(js, null)
+    }
+}
