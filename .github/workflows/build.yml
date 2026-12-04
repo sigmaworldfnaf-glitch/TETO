@@ -6,6 +6,9 @@ on:
     branches:
       - layout-teto
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,7 +27,10 @@ jobs:
       - name: Compilar APK
         run: gradle assembleDebug --no-daemon
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Teto-APK
-          path: app/build/outputs/apk/debug/*.apk
+      - name: Publicar na Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Teto.apk
+          gh release delete teto-apk --repo ${{ github.repository }} --yes --cleanup-tag || true
+          gh release create teto-apk Teto.apk --repo ${{ github.repository }} --title "Teto APK" --notes "Build automático da branch layout-teto"
