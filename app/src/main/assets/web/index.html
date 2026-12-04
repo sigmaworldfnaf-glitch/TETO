@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teto — tela inicial</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#070305; --panel:#150a0d; --line:#3a1219;
+  --red:#e0173f; --red-hi:#ff4a6b; --wine:#6e0f24;
+  --ink:#f6eef0; --mute:#a58a91;
+  --display:"Unbounded","Trebuchet MS",sans-serif;
+  --body:"Manrope","Segoe UI",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);min-height:100vh;display:flex;justify-content:center}
+.app{width:100%;max-width:440px;padding:18px 16px 28px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px}
+h1{font:800 22px/1 var(--display);margin:0;letter-spacing:.02em}
+header span{color:var(--mute);font-size:13px}
+
+.start{position:relative;border:0;cursor:pointer;color:var(--ink);text-align:center;
+  width:58%;margin:0 auto;aspect-ratio:1/1;border-radius:28px;
+  background:var(--panel);
+  box-shadow:inset 0 0 0 2px var(--red),0 0 36px -10px rgba(224,23,63,.5);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:transform .15s}
+.play{display:grid;place-items:center}
+.play svg{width:48px;height:48px;margin-left:5px;fill:#fff}
+.start:active{transform:scale(.98)}
+.start .label{position:relative;z-index:1;font:800 16px/1 var(--display)}
+.start:focus-visible,.gear:focus-visible{outline:3px solid var(--red-hi);outline-offset:4px}
+.start[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--red-hi),0 0 40px -8px rgba(224,23,63,.8)}
+
+.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:16px}
+h2{font:500 13px/1.2 var(--display);margin:0 0 12px;color:var(--red-hi)}
+
+.gear{height:84px;border-radius:22px;border:1px solid var(--red);background:var(--panel);display:grid;place-items:center;cursor:pointer;color:var(--red-hi)}
+.gear svg{width:38px;height:38px;transition:transform .5s}
+.gear:active svg{transform:rotate(90deg)}
+
+.bar{margin-bottom:12px}
+.bar:last-child{margin-bottom:0}
+.bar div.row{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:5px}
+.track{height:9px;border-radius:9px;background:#2a1318;overflow:hidden}
+.fill{height:100%;border-radius:9px;background:linear-gradient(90deg,var(--wine),var(--red));transition:width .8s}
+
+.ram b{display:block;font:800 30px/1 var(--display);margin-bottom:4px}
+.ram small{color:var(--mute);font-size:12px}
+.ram .track{margin:12px 0 8px}
+.ram .phone{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute)}
+.chip{margin-top:12px;font-size:12px;line-height:1.4;padding:9px 11px;border-radius:12px;background:#220c11;color:var(--ink)}
+.chip.warn{box-shadow:inset 0 0 0 1px var(--wine)}
+.chip.bad{box-shadow:inset 0 0 0 1px var(--red);color:var(--red-hi)}
+
+.credits p{margin:0 0 9px;font-size:13px;line-height:1.35;color:var(--ink)}
+.credits p span{display:block;color:var(--mute);font-size:11.5px}
+.credits p:last-child{margin:0}
+
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--red);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;pointer-events:none;transition:.25s}
+#toast.on{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header><h1>Teto</h1><span id="status">Pronta quando você estiver</span></header>
+
+  <button class="start" id="start" aria-pressed="false">
+    <span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v17l15-8.5z"/></svg></span>
+    <span class="label" id="startLabel">Começar</span>
+  </button>
+
+  <div class="grid">
+    <div class="col">
+      <button class="gear" id="gear" aria-label="Configurações">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <section class="card credits">
+        <h2>Créditos</h2>
+        <p>Kasane Teto<span>Personagem</span></p>
+        <p>Modelo 3D<span>Em breve</span></p>
+        <p>Criado por você<span>Feito pelo GitHub</span></p>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <h2>Consumo</h2>
+        <div class="bar"><div class="row"><span>CPU</span><span id="v0">0%</span></div><div class="track"><div class="fill" id="f0"></div></div></div>
+        <div class="bar"><div class="row"><span>Bateria usada</span><span id="v1">0%</span></div><div class="track"><div class="fill" id="f1"></div></div></div>
+        <div class="bar"><div class="row"><span>Rede</span><span id="v2">0%</span></div><div class="track"><div class="fill" id="f2"></div></div></div>
+      </section>
+      <section class="card ram">
+        <h2>RAM atual</h2>
+        <b id="ram">0</b>
+        <small>MB usados pela Teto</small>
+        <div class="track"><div class="fill" id="f3"></div></div>
+        <div class="phone"><span id="ramFree">0 MB livres</span><span id="ramTotal">de 0 MB</span></div>
+        <div class="chip" id="chip">Medindo a memória…</div>
+      </section>
+    </div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script>
+(function(){
+  var on=false, base=[8,14,3], timer;
+  var start=document.getElementById('start'), label=document.getElementById('startLabel'), status=document.getElementById('status');
+  function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){el.classList.remove('on')},1600)}
+  var real=false;
+  function $(id){return document.getElementById(id)}
+  function show(s){
+    $('ram').textContent=Math.round(s.ramTeto);
+    $('ramFree').textContent=Math.round(s.ramLivre)+' MB livres';
+    $('ramTotal').textContent='de '+Math.round(s.ramTotal)+' MB';
+    $('f3').style.width=Math.min(100,s.ramTeto/s.ramTotal*100)+'%';
+    var m=[s.cpu,Math.min(100,s.bateria*10),s.rede];
+    var t=[Math.round(s.cpu)+'%',(Math.round(s.bateria*10)/10)+'%',s.redeKbps!=null?Math.round(s.redeKbps)+' KB/s':Math.round(s.rede)+'%'];
+    for(var i=0;i<3;i++){
+      $('f'+i).style.width=Math.max(0,Math.min(100,m[i]))+'%';
+      $('v'+i).textContent=t[i];
+    }
+    var livrePct=s.ramLivre/s.ramTotal*100, usada=s.ramTotal-s.ramLivre, c=$('chip');
+    var parte=usada>0?Math.round(s.ramTeto/usada*100):0;
+    if(livrePct>=30){c.className='chip';c.textContent='Memória tranquila. A Teto usa '+parte+'% do que está em uso.'}
+    else if(livrePct>=15){c.className='chip warn';c.textContent='Memória no limite. A Teto usa '+parte+'% do que está em uso.'}
+    else{c.className='chip bad';c.textContent='Pouca memória livre. A Teto usa '+parte+'% do que está em uso.'}
+  }
+  window.TetoStats={update:function(s){real=true;show(s)}};
+  function tick(){
+    if(real)return;
+    show({
+      ramTeto:on?1006+Math.random()*40:380+Math.random()*20,
+      ramLivre:2300+Math.random()*60,
+      ramTotal:6144,
+      cpu:on?base[0]*3+Math.random()*12:base[0],
+      bateria:on?1+Math.random():0,
+      rede:on?base[2]*3+Math.random()*12:base[2]
+    });
+  }
+  start.addEventListener('click',function(){
+    on=!on;
+    start.setAttribute('aria-pressed',on);
+    label.textContent=on?'Parar':'Começar';
+    status.textContent=on?'Teto está ativa':'Pronta quando você estiver';
+    if(window.TetoNative){try{TetoNative.setAtiva(on)}catch(e){}}
+    tick();
+  });
+  document.getElementById('gear').addEventListener('click',function(){toast('Configurações: próxima etapa')});
+  tick(); timer=setInterval(tick,2500);
+})();
+</script>
+</body>
+      </html>
