@@ -8,7 +8,7 @@ const bridge = window.TetoOverlayNative;
 
 const DEFAULTS = {
   resolucao: 100, fps: 60, sombras: true, bordas: true, bloom: true,
-  brilho: true, anim: true, economia: false
+  brilho: true, anim: true, economia: false, autoPerformance: true
 };
 let config = { ...DEFAULTS };
 let renderer, scene, camera, vrm, modelRoot, floorShadow;
@@ -20,6 +20,70 @@ let rendererAntialias = null;
 let animBones = {};
 let keyLight = null;
 let motionDirection = 1;
+let deviceProfile = { totalRamMb: 4096, cores: 4, lowRam: false };
+let runtime = { resolucao: 75, fps: 30, sombras: false, bordas: false, bloom: false, brilho: true, anim: true };
+let frameCosts = [];
+let lastAdaptiveCheck = 0;
+let lastAdaptiveChange = 0;
+let adaptiveLevel = 1; // 0 econômico, 1 equilibrado, 2 qualidade
+
+function readDeviceProfile() {
+  try {
+    if (bridge?.getDeviceProfileJson) {
+      deviceProfile = { ...deviceProfile, ...JSON.parse(bridge.getDeviceProfileJson() || '{}') };
+    }
+  } catch (_) { /* mantém perfil conservador */ }
+  const ram = Number(deviceProfile.totalRamMb || 4096);
+  const cores = Number(deviceProfile.cores || 4);
+  adaptiveLevel = deviceProfile.lowRam || ram < 3500 || cores <= 4 ? 0 : (ram < 6500 || cores <= 6) ? 1 : 2;
+}
+
+function effectiveSettings() {
+  if (config.economia) return { resolucao: 50, fps: 30, sombras: false, bordas: false, bloom: false, brilho: false, anim: false };
+  if (!config.autoPerformance) return { ...config };
+  const profiles = [
+    { resolucao: 55, fps: 30, sombras: false, bordas: false, bloom: false, brilho: false, anim: true },
+    { resolucao: 75, fps: 30, sombras: false, bordas: false, bloom: false, brilho: true, anim: true },
+    { resolucao: 100, fps: 60, sombras: true, bordas: true, bloom: true, brilho: true, anim: true }
+  ];
+  return { ...profiles[adaptiveLevel] };
+}
+
+function applyRuntimeSettings() {
+  runtime = effectiveSettings();
+  const antialias = !!runtime.bordas;
+  if (renderer && rendererAntialias !== antialias) {
+    renderer.dispose();
+    renderer.domElement.remove();
+    renderer = null;
+  }
+  makeRenderer();
+  if (renderer) renderer.shadowMap.enabled = !!runtime.sombras;
+  if (keyLight) keyLight.castShadow = !!runtime.sombras;
+  if (floorShadow) floorShadow.visible = !!runtime.sombras;
+  document.body.classList.toggle('glow', !!(runtime.bloom && runtime.brilho));
+  resizeRenderer();
+}
+
+function adaptPerformance(now, costMs) {
+  if (!config.autoPerformance || config.economia) return;
+  frameCosts.push(costMs);
+  if (frameCosts.length > 90) frameCosts.shift();
+  if (now - lastAdaptiveCheck < 4000 || frameCosts.length < 30) return;
+  lastAdaptiveCheck = now;
+  const average = frameCosts.reduce((a, b) => a + b, 0) / frameCosts.length;
+  frameCosts.length = 0;
+  let next = adaptiveLevel;
+  if (average > 28) next = Math.max(0, adaptiveLevel - 1);
+  else if (average > 20 && adaptiveLevel === 2) next = 1;
+  else if (average < 12 && now - lastAdaptiveChange > 15000) next = Math.min(2, adaptiveLevel + 1);
+  if (next !== adaptiveLevel) {
+    adaptiveLevel = next;
+    lastAdaptiveChange = now;
+    applyRuntimeSettings();
+    console.info('[Teto] Perfil gráfico adaptado:', ['econômico', 'equilibrado', 'qualidade'][adaptiveLevel]);
+  }
+}
 
 function showMessage(text, visible = true) {
   message.textContent = text;
@@ -34,7 +98,7 @@ function readConfig() {
 }
 
 function makeRenderer() {
-  const antialias = !!config.bordas;
+  const antialias = !!runtime.bordas;
   if (renderer && rendererAntialias === antialias) return;
   if (renderer) {
     renderer.dispose();
@@ -51,7 +115,7 @@ function makeRenderer() {
   });
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = !!config.sombras;
+  renderer.shadowMap.enabled = !!runtime.sombras;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   stage.insertBefore(renderer.domElement, stage.firstChild);
@@ -62,7 +126,7 @@ function resizeRenderer() {
   if (!renderer) return;
   const width = Math.max(1, stage.clientWidth);
   const height = Math.max(1, stage.clientHeight);
-  const scale = Math.max(0.5, Math.min(1, Number(config.resolucao || 100) / 100));
+  const scale = Math.max(0.5, Math.min(1, Number(runtime.resolucao || 75) / 100));
   const deviceScale = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(deviceScale * scale);
   renderer.setSize(width, height, false);
@@ -73,13 +137,8 @@ function resizeRenderer() {
 }
 
 function setConfig(next) {
-  const oldAA = !!config.bordas;
   config = { ...config, ...next };
-  makeRenderer();
-  if (oldAA !== !!config.bordas) resizeRenderer();
-  if (renderer) renderer.shadowMap.enabled = !!config.sombras;
-  if (keyLight) keyLight.castShadow = !!config.sombras;
-  if (floorShadow) floorShadow.visible = !!config.sombras;
+  applyRuntimeSettings();
   if (vrm) {
     vrm.scene.traverse(object => {
       if (!object.isMesh || !object.material) return;
@@ -87,14 +146,12 @@ function setConfig(next) {
       for (const material of materials) {
         if (!('emissiveIntensity' in material)) continue;
         if (material.userData.tetoBaseEmissive === undefined) material.userData.tetoBaseEmissive = material.emissiveIntensity || 0;
-        material.emissiveIntensity = config.brilho
+        material.emissiveIntensity = runtime.brilho
           ? Math.max(material.userData.tetoBaseEmissive, 0.08)
           : material.userData.tetoBaseEmissive;
       }
     });
   }
-  document.body.classList.toggle('glow', !!(config.bloom && config.brilho));
-  resizeRenderer();
 }
 
 function rebuildGlbWithoutSkirtPhysics(source) {
@@ -227,7 +284,7 @@ async function loadModel() {
       if (object.material) {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const material of materials) {
-          if ('emissiveIntensity' in material && config.brilho) material.emissiveIntensity = Math.max(material.emissiveIntensity || 0, 0.08);
+          if ('emissiveIntensity' in material && runtime.brilho) material.emissiveIntensity = Math.max(material.emissiveIntensity || 0, 0.08);
         }
       }
     }
@@ -239,7 +296,7 @@ async function loadModel() {
 
 function animateModel(dt) {
   if (!vrm) return;
-  if (config.anim) {
+  if (runtime.anim) {
     const moving = Math.abs(window.TetoMotionSpeed || 0) > 1;
     const frequency = moving ? 8.5 : 1.8;
     const swing = moving ? Math.sin(elapsed * frequency) * 0.38 : Math.sin(elapsed * frequency) * 0.025;
@@ -260,14 +317,16 @@ function animateModel(dt) {
 function loop(now) {
   requestAnimationFrame(loop);
   motionDirection = window.TetoMotionDirection < 0 ? -1 : 1;
-  const targetFps = config.fps === 30 ? 30 : 60;
+  const targetFps = runtime.fps <= 30 ? 30 : 60;
   const frameInterval = 1000 / targetFps;
   if (now - lastFrame < frameInterval - 1) return;
   const dt = Math.min(0.05, Math.max(0.001, (now - (lastFrame || now - frameInterval)) / 1000));
   lastFrame = now;
   elapsed += dt;
+  const started = performance.now();
   animateModel(dt);
   if (renderer && scene && camera) renderer.render(scene, camera);
+  adaptPerformance(now, performance.now() - started);
 }
 
 function startDrag(event) {
@@ -313,9 +372,11 @@ window.TetoRenderer = { setConfig };
 
 async function init() {
   readConfig();
+  readDeviceProfile();
+  runtime = effectiveSettings();
   setupScene();
   makeRenderer();
-  document.body.classList.toggle('glow', !!(config.bloom && config.brilho));
+  applyRuntimeSettings();
   try {
     await loadModel();
     requestAnimationFrame(loop);
@@ -326,4 +387,5 @@ async function init() {
 }
 
 init();
+
     
