@@ -436,10 +436,61 @@ async function loadModel() {
     );
   }
 
-  // Etapa 2: receber todos os bytes do arquivo.
-  showMessage('2/3 - Recebendo VRM...');
+  // Etapa 2: baixar o VRM mostrando ao usuário quantos MB já chegaram.
+  showMessage('2/3 - Preparando download...');
 
-  const original = await response.arrayBuffer();
+  const contentLength = Number(response.headers.get('content-length') || 0);
+  const reader = response.body?.getReader();
+  let original;
+
+  if (reader) {
+    const chunks = [];
+    let receivedBytes = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        receivedBytes += value.byteLength;
+
+        const receivedMB = (receivedBytes / (1024 * 1024)).toFixed(2);
+
+        if (contentLength > 0) {
+          const totalMB = (contentLength / (1024 * 1024)).toFixed(2);
+          const percent = Math.min(
+            100,
+            Math.round((receivedBytes / contentLength) * 100)
+          );
+
+          showMessage(
+            `2/3 - Baixando modelo: ${receivedMB} MB / ${totalMB} MB (${percent}%)`
+          );
+        } else {
+          showMessage(
+            `2/3 - Baixando modelo: ${receivedMB} MB recebidos`
+          );
+        }
+      }
+    }
+
+    const completeBytes = new Uint8Array(receivedBytes);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      completeBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    original = completeBytes.buffer;
+  } else {
+    // Compatibilidade com ambientes sem streaming de resposta.
+    original = await response.arrayBuffer();
+
+    const receivedMB = (original.byteLength / (1024 * 1024)).toFixed(2);
+    showMessage(`2/3 - Download recebido: ${receivedMB} MB`);
+  }
 
   if (!original || original.byteLength === 0) {
     throw new Error('O arquivo VRM foi recebido vazio.');
@@ -742,4 +793,4 @@ async function init() {
 }
 
 init();
-    
+            
