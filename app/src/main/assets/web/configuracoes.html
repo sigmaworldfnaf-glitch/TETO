@@ -8,6 +8,51 @@
 <script>
 (function(){function a(){var k=Math.min(innerWidth/390,innerHeight/760);k=Math.max(.8,Math.min(1.3,k));document.documentElement.style.fontSize=(16*k)+'px'}a();addEventListener('resize',a);addEventListener('orientationchange',a)})();
 </script>
+<script>
+/* Configurações compartilhadas entre as telas (index e configuracoes).
+   Tudo fica em localStorage['teto-cfg']. O renderizador 3D deve ler
+   TetoConfig.efetivo() e escutar o evento 'teto-config' para reagir a mudanças. */
+(function(){
+  var DEF={
+    brilho:true,anim:true,medidor:true,
+    emocoes:true,falar:true,lembrar:true,
+    boot:false,aviso:true,
+    resolucao:100,   /* escala de renderização do modelo 3D: 50 | 75 | 100 (%) */
+    fps:60,          /* 30 | 60 */
+    sombras:true,bordas:true,bloom:true,
+    economia:false   /* Otimização: economia total de bateria */
+  };
+  var cfg={};
+  try{cfg=JSON.parse(localStorage.getItem('teto-cfg')||'{}')}catch(e){cfg={}}
+
+  function get(k){return cfg[k]===undefined?DEF[k]:cfg[k]}
+  function set(k,v){
+    cfg[k]=v;
+    try{localStorage.setItem('teto-cfg',JSON.stringify(cfg))}catch(e){}
+    apply();
+  }
+  /* Valores realmente usados: a economia total força tudo para o mínimo. */
+  function efetivo(){
+    var e={};
+    for(var k in DEF)e[k]=get(k);
+    if(e.economia){
+      e.resolucao=50;e.fps=30;
+      e.sombras=false;e.bordas=false;e.bloom=false;
+      e.brilho=false;e.anim=false;
+    }
+    return e;
+  }
+  function apply(){
+    var e=efetivo(), c=document.documentElement.classList;
+    c.toggle('sem-anim',!e.anim);
+    c.toggle('sem-brilho',!e.brilho);
+    if(window.TetoNative&&TetoNative.setEconomia){try{TetoNative.setEconomia(!!e.economia)}catch(_){}}
+    try{window.dispatchEvent(new CustomEvent('teto-config',{detail:e}))}catch(_){}
+  }
+  window.TetoConfig={DEF:DEF,get:get,set:set,efetivo:efetivo,apply:apply};
+  apply();
+})();
+</script>
 <style>
 :root{
   color-scheme:dark;
@@ -38,24 +83,33 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
 /* topo oval: título da página e a bola que vira a página */
 .cap{padding:0.5rem 0.1rem 0.25rem;text-align:center}
 .title{font:600 1.75rem/1 var(--display);margin-bottom:1rem}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem;margin:0 auto;width:100%}
-.tab{min-width:0;padding:.62rem .18rem;border:1px solid var(--line);border-radius:999px;background:#211015;color:var(--mute);font-size:.72rem;font-weight:500;white-space:nowrap;transition:background .3s,border-color .3s,color .3s,transform .3s}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem;margin:0 auto;width:100%}
+.tab{min-width:0;padding:.62rem .1rem;border:1px solid var(--line);border-radius:999px;background:#211015;color:var(--mute);font-size:.64rem;font-weight:500;white-space:nowrap;transition:background .3s,border-color .3s,color .3s,transform .3s}
 .tab[aria-selected="true"]{background:linear-gradient(135deg,var(--red),var(--wine));border-color:var(--red-hi);color:#fff;box-shadow:0 0 .9rem rgba(224,23,63,.25);transform:translateY(-1px)}
 .tab:active{transform:scale(.96)}
 
 /* tambor: as páginas ficam em um cilindro que gira 360° */
-.book{position:relative;flex:1;min-height:17rem;margin-top:1.05rem;perspective:70rem;perspective-origin:50% 48%;overflow:hidden;touch-action:pan-y;cursor:grab}
+.book{position:relative;flex:1;min-height:17rem;margin-top:1.05rem;perspective:70rem;perspective-origin:50% 48%;overflow:hidden;touch-action:none;cursor:grab}
 .drum{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
 .page{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(155deg,#1b0b10,var(--panel) 65%);display:flex;flex-direction:column;justify-content:space-evenly;gap:.75rem;padding:.85rem 1rem;border:1.5px solid #51202b;border-radius:2rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 .8rem 2rem rgba(0,0,0,.18);overflow:auto}
-.snap .drum{transition:transform .9s cubic-bezier(.22,1,.36,1)}
+.snap .drum{transition:transform .9s cubic-bezier(.22,1,.36,1)!important}
 .hint{margin:.8rem 0 0;text-align:center;font-size:.78rem;color:var(--mute)}
-.credits-page{justify-content:flex-start;gap:.65rem;padding:1rem}
-.credit-item{padding:.62rem .75rem;border:1px solid var(--line);border-radius:1rem;background:rgba(42,19,24,.48)}
-.credit-item strong{display:block;color:var(--red-hi);font-size:.88rem;margin-bottom:.18rem}
-.credit-item small{display:block;color:var(--mute);font-size:.72rem;line-height:1.4}
-.credits-note{margin:.1rem 0 0;color:var(--mute);font-size:.7rem;line-height:1.4}
 .row{display:flex;align-items:center;gap:1rem;min-height:3.75rem}
 .row span{font-size:1.125rem;font-weight:500;line-height:1.25}
+
+/* páginas com mais opções: rolam por dentro */
+.page.dense{justify-content:flex-start;gap:.6rem}
+.page.dense .row{min-height:3rem}
+.page.dense .row span{font-size:1rem}
+.group{display:flex;flex-direction:column;gap:.4rem}
+.group .lbl{font-size:1rem;font-weight:500}
+.group small,.note{color:var(--mute);font-size:.72rem;line-height:1.4}
+.note{margin:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.25rem;padding:.25rem;border-radius:.9rem;background:#2a1318;box-shadow:inset 0 0 0 1.5px var(--wine)}
+.seg button{padding:.55rem .2rem;border-radius:.65rem;font-size:.85rem;font-weight:500;color:var(--mute);transition:background .2s,color .2s}
+.seg button[aria-checked="true"]{background:var(--wine);color:#fff;box-shadow:inset 0 0 0 1.5px var(--red)}
+.locked{opacity:.45;pointer-events:none}
+.eco-box{padding:.75rem .85rem;border:1px solid var(--line);border-radius:1rem;background:rgba(42,19,24,.48)}
 
 /* interruptor: caixa dividida, como no esboço */
 .sw{position:relative;flex:none;width:4.125rem;height:2.5rem;border-radius:0.812rem;background:#2a1318;box-shadow:inset 0 0 0 1.5px var(--wine);transition:background .2s}
@@ -63,6 +117,7 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
 .sw[aria-checked="true"]{background:var(--wine);box-shadow:inset 0 0 0 1.5px var(--red)}
 .sw[aria-checked="true"]::after{transform:translateX(1.625rem);background:#fff}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.sem-anim .drum{transition:none!important}
 </style>
 </head>
 <body>
@@ -79,7 +134,8 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
         <button class="tab" type="button" data-tab="0" aria-selected="true">Visual</button>
         <button class="tab" type="button" data-tab="1" aria-selected="false">Cérebro</button>
         <button class="tab" type="button" data-tab="2" aria-selected="false">Sistema</button>
-        <button class="tab" type="button" data-tab="3" aria-selected="false">Créditos</button>
+        <button class="tab" type="button" data-tab="3" aria-selected="false">Vídeo</button>
+        <button class="tab" type="button" data-tab="4" aria-selected="false">Otimização</button>
       </nav>
     </div>
 
@@ -95,18 +151,36 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
         <div class="row"><button class="sw" role="switch" data-k="lembrar" aria-label="Lembrar de mim"></button><span>Lembrar de mim</span></div>
       </div>
       <div class="page">
-        <div class="row"><button class="sw" role="switch" data-k="economia" aria-label="Economia de bateria"></button><span>Economia de bateria</span></div>
         <div class="row"><button class="sw" role="switch" data-k="boot" aria-label="Iniciar com o celular"></button><span>Iniciar com o celular</span></div>
         <div class="row"><button class="sw" role="switch" data-k="aviso" aria-label="Avisar quando a RAM acabar"></button><span>Avisar quando a RAM acabar</span></div>
       </div>
-      <div class="page credits-page" id="creditos">
-        <div class="credit-item"><strong>Personagem — Kasane Teto</strong><small>Créditos e titularidade da personagem: inserir a atribuição oficial indicada pelos responsáveis.</small></div>
-        <div class="credit-item"><strong>Modelo 3D</strong><small>Nome do modelo, autor(a), página de origem e licença: a preencher.</small></div>
-        <div class="credit-item"><strong>Rig, cabelo e acessórios</strong><small>Autores e fontes dos componentes: a preencher, quando aplicável.</small></div>
-        <div class="credit-item"><strong>Texturas e materiais</strong><small>Autores e fontes dos recursos utilizados: a preencher.</small></div>
-        <div class="credit-item"><strong>Voz e recursos de áudio</strong><small>Biblioteca, banco de voz ou criadores utilizados: a preencher.</small></div>
-        <div class="credit-item"><strong>Desenvolvimento</strong><small>Companion AI — projeto independente. Interface e integração desenvolvidas pelo criador do aplicativo.</small></div>
-        <p class="credits-note">Preencha cada crédito com o nome e o link exigidos pela licença. Não publique atribuições incompletas como se fossem confirmações de autoria.</p>
+      <div class="page dense" id="video">
+        <p class="note" id="videoLock" hidden>Economia total ativa: o vídeo está no mínimo e os ajustes ficam travados.</p>
+        <div class="group" data-eco>
+          <div class="lbl">Resolução do modelo</div>
+          <div class="seg" role="radiogroup" aria-label="Resolução do modelo 3D">
+            <button type="button" role="radio" data-seg="resolucao" data-v="50">50%</button>
+            <button type="button" role="radio" data-seg="resolucao" data-v="75">75%</button>
+            <button type="button" role="radio" data-seg="resolucao" data-v="100">100%</button>
+          </div>
+          <small>Menos pixels = menos RAM e bateria.</small>
+        </div>
+        <div class="group" data-eco>
+          <div class="lbl">Taxa de quadros</div>
+          <div class="seg" role="radiogroup" aria-label="Taxa de quadros">
+            <button type="button" role="radio" data-seg="fps" data-v="30">30 FPS</button>
+            <button type="button" role="radio" data-seg="fps" data-v="60">60 FPS</button>
+          </div>
+        </div>
+        <div class="row" data-eco><button class="sw" role="switch" data-k="sombras" aria-label="Sombras suaves"></button><span>Sombras suaves</span></div>
+        <div class="row" data-eco><button class="sw" role="switch" data-k="bordas" aria-label="Bordas suavizadas"></button><span>Bordas suavizadas</span></div>
+        <div class="row" data-eco><button class="sw" role="switch" data-k="bloom" aria-label="Brilho no modelo"></button><span>Brilho no modelo</span></div>
+      </div>
+      <div class="page dense" id="otimizacao">
+        <div class="row"><button class="sw" role="switch" data-k="economia" aria-label="Economia total de bateria"></button><span>Economia total de bateria</span></div>
+        <div class="eco-box">
+          <p class="note">Ao ligar, a Teto roda no mínimo: resolução 50%, 30 FPS, sem sombras, bordas suavizadas, brilho e animações, e as medições de consumo ficam mais espaçadas.</p>
+        </div>
       </div>
       </div>
     </div>
@@ -115,13 +189,7 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
 </main>
 <script>
 (function(){
-  var NAMES=['Visual','Cérebro','Sistema','Créditos'], N=NAMES.length, STEP=360/N, ang=0;
-  var DEF={brilho:true,anim:true,medidor:true,emocoes:true,falar:true,lembrar:true,economia:false,boot:false,aviso:true};
-  var cfg={};
-  try{cfg=JSON.parse(localStorage.getItem('teto-cfg')||'{}')}catch(e){}
-  function get(k){return cfg[k]===undefined?DEF[k]:cfg[k]}
-  function save(){try{localStorage.setItem('teto-cfg',JSON.stringify(cfg))}catch(e){}}
-
+  var NAMES=['Visual','Cérebro','Sistema','Vídeo','Otimização'], N=NAMES.length, STEP=360/N, ang=0;
   var card=document.getElementById('card');
   var title=document.getElementById('title'), tabs=document.querySelectorAll('.tab');
   var pages=document.querySelectorAll('.page'), book=document.getElementById('book'), drum=document.getElementById('drum');
@@ -162,42 +230,65 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
     tab.addEventListener('click',function(){irPara(Number(tab.dataset.tab))});
   });
 
-  /* Arraste horizontal: o painel gira como um tambor arredondado. */
-  var d={on:false,started:false,x:0,a:0,id:null,lt:0,lx:0,v:0};
+  /* Arraste: horizontal gira o tambor; vertical rola a página (feito à mão,
+     porque o navegador não pode "roubar" o gesto no meio e cancelar o giro). */
+  var d={id:null,x:0,y:0,ly:0,a:0,mode:null,s:[]};
+  function paginaAtual(){return pages[((Math.round(ang/STEP)%N)+N)%N]}
   book.addEventListener('pointerdown',function(e){
     if(e.target.closest('button'))return;
-    d.id=e.pointerId;d.x=e.clientX;d.a=ang;d.started=false;d.lx=e.clientX;d.lt=e.timeStamp;d.v=0;
+    d.id=e.pointerId;d.x=e.clientX;d.y=e.clientY;d.ly=e.clientY;d.a=ang;d.mode=null;
+    d.s=[{x:e.clientX,t:e.timeStamp}];
   });
   book.addEventListener('pointermove',function(e){
     if(d.id!==e.pointerId)return;
-    var dx=e.clientX-d.x;
-    if(!d.started&&Math.abs(dx)>7){d.started=true;card.classList.remove('snap');try{book.setPointerCapture(e.pointerId)}catch(_){}}
-    if(d.started){
+    var dx=e.clientX-d.x, dy=e.clientY-d.y;
+    if(!d.mode&&(Math.abs(dx)>6||Math.abs(dy)>6)){
+      d.mode=Math.abs(dx)>=Math.abs(dy)*.6?'h':'v'; /* tolera swipe inclinado */
+      if(d.mode==='h'){card.classList.remove('snap');try{book.setPointerCapture(e.pointerId)}catch(_){}}
+    }
+    if(d.mode==='h'){
       ang=d.a-dx*.55;render();
-      var dt=Math.max(1,e.timeStamp-d.lt);d.v=(e.clientX-d.lx)/dt;d.lx=e.clientX;d.lt=e.timeStamp;
+      d.s.push({x:e.clientX,t:e.timeStamp});
+      while(d.s.length>2&&e.timeStamp-d.s[0].t>120)d.s.shift();
+    }else if(d.mode==='v'){
+      paginaAtual().scrollTop-=(e.clientY-d.ly);d.ly=e.clientY;
     }
   });
   function fim(e){
     if(d.id!==e.pointerId)return;
     d.id=null;
-    if(d.started){d.started=false;encaixa(-d.v)}
+    if(d.mode!=='h'){d.mode=null;return}
+    d.mode=null;
+    var base=Math.round(d.a/STEP), prog=(ang-d.a)/STEP, alvo=base;
+    var f=d.s[0], l=d.s[d.s.length-1], v=l.t>f.t?(l.x-f.x)/(l.t-f.t):0; /* px/ms */
+    if(Math.abs(v)>.25)alvo=base+(v<0?1:-1);          /* arremesso rápido */
+    else if(Math.abs(prog)>.2)alvo=base+(prog>0?1:-1); /* arrastou o suficiente */
+    card.classList.add('snap');
+    ang=alvo*STEP;
+    render();
   }
   book.addEventListener('pointerup',fim);
   book.addEventListener('pointercancel',fim);
 
   function aplica(){
-    card.classList.toggle('glow',get('brilho'));
-    document.querySelectorAll('.sw').forEach(function(b){b.setAttribute('aria-checked',get(b.dataset.k))});
+    var e=TetoConfig.efetivo();
+    card.classList.toggle('glow',e.brilho);
+    document.querySelectorAll('.sw').forEach(function(b){b.setAttribute('aria-checked',e[b.dataset.k])});
+    document.querySelectorAll('[data-seg]').forEach(function(b){b.setAttribute('aria-checked',String(e[b.dataset.seg])===b.dataset.v)});
+    document.querySelectorAll('[data-eco]').forEach(function(el){el.classList.toggle('locked',e.economia)});
+    document.getElementById('videoLock').hidden=!e.economia;
   }
   document.querySelectorAll('.sw').forEach(function(b){
-    b.addEventListener('click',function(){cfg[b.dataset.k]=!get(b.dataset.k);save();aplica()});
+    b.addEventListener('click',function(){TetoConfig.set(b.dataset.k,!TetoConfig.get(b.dataset.k));aplica()});
+  });
+  document.querySelectorAll('[data-seg]').forEach(function(b){
+    b.addEventListener('click',function(){TetoConfig.set(b.dataset.seg,Number(b.dataset.v));aplica()});
   });
   document.getElementById('back').addEventListener('click',function(){
     if(history.length>1){history.back()}else{location.href='index.html'}
   });
   window.addEventListener('resize',layout);
   aplica();layout();
-  if(location.hash==='#creditos')irPara(3);
 })();
 </script>
 </body>
