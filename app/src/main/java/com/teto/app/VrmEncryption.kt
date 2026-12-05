@@ -8,6 +8,8 @@ import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.InputStream
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.CipherInputStream
@@ -99,6 +101,83 @@ object VrmEncryption {
             throw error
         } finally {
             buffered.close()
+        }
+    }
+
+
+    /**
+     * Baixa o modelo da Release pública e o instala criptografado.
+     * O arquivo é salvo temporariamente em disco para descobrir o tamanho real
+     * mesmo quando o servidor não informa Content-Length.
+     */
+    fun downloadAndEncrypt(
+        context: Context,
+        url: String,
+        onProgress: (Int, String) -> Unit = { _, _ -> }
+    ) {
+        val tempDownload = File(context.cacheDir, "teto-download.tmp")
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 20_000
+                readTimeout = 30_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Teto-Android")
+                setRequestProperty("Accept", "application/octet-stream")
+            }
+
+            val response = connection.responseCode
+            if (response != HttpURLConnection.HTTP_OK) {
+                throw IllegalStateException(
+                    if (response == HttpURLConnection.HTTP_NOT_FOUND || response == HttpURLConnection.HTTP_FORBIDDEN)
+                        "Não foi possível acessar a Release. Confira se o repositório está público e se a tag/arquivo estão corretos."
+                    else "Falha ao baixar o modelo (HTTP $response)."
+                )
+            }
+
+            val expected = connection.contentLengthLong
+            if (expected > MAX_MODEL_BYTES) {
+                throw IllegalStateException("O modelo excede o limite de 100 MB.")
+            }
+
+            var downloaded = 0L
+            connection.inputStream.use { input ->
+                tempDownload.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        downloaded += count
+                        if (downloaded > MAX_MODEL_BYTES) {
+                            throw IllegalStateException("O modelo excede o limite de 100 MB.")
+                        }
+                        output.write(buffer, 0, count)
+                        val percent = if (expected > 0L)
+                            (downloaded * 70L / expected).toInt().coerceIn(0, 70)
+                        else 0
+                        onProgress(percent, "Baixando modelo…")
+                    }
+                }
+            }
+
+            if (downloaded < 20L) {
+                throw IllegalStateException("O download terminou, mas o arquivo está vazio ou incompleto.")
+            }
+
+            onProgress(72, "Download concluído. Criptografando modelo…")
+            tempDownload.inputStream().buffered().use { input ->
+                importAndEncrypt(context, input, downloaded) { done, total ->
+                    val encryptedPercent = if (total > 0L)
+                        72 + (done * 28L / total).toInt().coerceIn(0, 28)
+                    else 72
+                    onProgress(encryptedPercent, "Criptografando modelo…")
+                }
+            }
+            onProgress(100, "Modelo instalado.")
+        } finally {
+            tempDownload.delete()
+            connection?.disconnect()
         }
     }
 
