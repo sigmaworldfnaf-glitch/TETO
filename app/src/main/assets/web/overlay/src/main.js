@@ -248,31 +248,104 @@ function setupProceduralBones() {
   };
 }
 
+
 async function loadModel() {
   showMessage('Carregando a Teto…');
+
   const response = await fetch('/model/teto.vrm', {
-  cache: 'no-store'
-});
+    cache: 'no-store'
+  });
+
   if (!response.ok) {
-  const detail = await response.text();
-  throw new Error(
-    `Não foi possível abrir o VRM (${response.status}): ${detail}`
-  );
+    const detail = await response.text();
+    throw new Error(
+      `Não foi possível abrir o VRM (${response.status}): ${detail}`
+    );
   }
+
+  // Lê o modelo VRM recebido do Android
+  const original = await response.arrayBuffer();
+
+  if (!original || original.byteLength === 0) {
+    throw new Error('O arquivo VRM está vazio.');
+  }
+
+  // Remove somente a física problemática da saia
   const safeModel = rebuildGlbWithoutSkirtPhysics(original);
+
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
+
   const gltf = await new Promise((resolve, reject) => {
-    loader.parse(safeModel, new URL('model/', window.location.href).href, resolve, reject);
+    loader.parse(
+      safeModel,
+      new URL('model/', window.location.href).href,
+      resolve,
+      reject
+    );
   });
+
   vrm = gltf.userData.vrm;
-  if (!vrm) throw new Error('O arquivo foi carregado, mas o renderizador não encontrou os dados VRM.');
+
+  if (!vrm) {
+    throw new Error(
+      'O arquivo foi carregado, mas o renderizador não encontrou os dados VRM.'
+    );
+  }
 
   if (VRMUtils?.rotateVRM0) VRMUtils.rotateVRM0(vrm);
-  if (VRMUtils?.removeUnnecessaryVertices) VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  if (VRMUtils?.removeUnnecessaryVertices) {
+    VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  }
+
   modelRoot = new THREE.Group();
   scene.add(modelRoot);
   modelRoot.add(vrm.scene);
+
+  vrm.scene.updateMatrixWorld(true);
+
+  const bounds = new THREE.Box3().setFromObject(vrm.scene);
+  const size = bounds.getSize(new THREE.Vector3());
+  const safeHeight = Math.max(size.y, 0.5);
+  const modelScale = 1.62 / safeHeight;
+  const center = bounds.getCenter(new THREE.Vector3());
+
+  vrm.scene.scale.setScalar(modelScale);
+  vrm.scene.position.set(
+    -center.x * modelScale,
+    -bounds.min.y * modelScale,
+    -center.z * modelScale
+  );
+
+  vrm.scene.traverse(object => {
+    object.frustumCulled = false;
+
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+
+      if (object.material) {
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
+
+        for (const material of materials) {
+          if ('emissiveIntensity' in material && runtime.brilho) {
+            material.emissiveIntensity = Math.max(
+              material.emissiveIntensity || 0,
+              0.08
+            );
+          }
+        }
+      }
+    }
+  });
+
+  setupProceduralBones();
+  showMessage('', false);
+  resizeRenderer();
+}
+
 
   vrm.scene.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(vrm.scene);
