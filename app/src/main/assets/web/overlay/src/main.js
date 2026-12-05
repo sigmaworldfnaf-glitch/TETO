@@ -270,6 +270,24 @@ async function loadModel() {
     );
   }
 
+  
+  if (VRMUtils?.removeUnnecessaryVertices) {
+    VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  }
+
+  modelRoot = new THREE.Group();
+  scene.add(modelRoot);
+  modelRoot.add(vrm.scene);
+
+  vrm.scene.updateMatrixWorld(true);
+
+  const bounds = new THREE.Box3().setFromObject(vrm.scene);
+  const size = bounds.getSize(new THREE.Vector3());
+  const safeHeight = Math.max(size.y, 0.5);
+  const modelScale = 1.62 / safeHeight;
+  const center = bounds.getCenter(new THREE.Vector3());
+
+  
   // Etapa 2: receber todos os bytes do arquivo.
   showMessage('2/3 - Recebendo VRM...');
 
@@ -285,8 +303,7 @@ async function loadModel() {
     'bytes'
   );
 
-  // O processador espera um GLB binário válido.
-  const original = await response.arrayBuffer();
+  // Remover somente a física da saia.
   const safeModel = rebuildGlbWithoutSkirtPhysics(original);
 
   if (!(safeModel instanceof ArrayBuffer) || safeModel.byteLength < 20) {
@@ -294,12 +311,14 @@ async function loadModel() {
   }
 
   const glbMagic = new DataView(safeModel).getUint32(0, true);
+
   if (glbMagic !== 0x46546c67) {
     throw new Error('O arquivo recebido não possui assinatura GLB. Verifique o VRM instalado.');
   }
 
   // Etapa 3: interpretar o VRM com Three.js.
   showMessage('3/3 - Processando modelo...');
+  
 
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
@@ -330,24 +349,7 @@ async function loadModel() {
   if (VRMUtils?.rotateVRM0) {
     VRMUtils.rotateVRM0(vrm);
   }
-
-  if (VRMUtils?.removeUnnecessaryVertices) {
-    VRMUtils.removeUnnecessaryVertices(vrm.scene);
-  }
-
-  modelRoot = new THREE.Group();
-  scene.add(modelRoot);
-  modelRoot.add(vrm.scene);
-
-  vrm.scene.updateMatrixWorld(true);
-
-  const bounds = new THREE.Box3().setFromObject(vrm.scene);
-  const size = bounds.getSize(new THREE.Vector3());
-  const safeHeight = Math.max(size.y, 0.5);
-  const modelScale = 1.62 / safeHeight;
-  const center = bounds.getCenter(new THREE.Vector3());
-
-  vrm.scene.scale.setScalar(modelScale);
+odelScale);
   vrm.scene.position.set(
     -center.x * modelScale,
     -bounds.min.y * modelScale,
