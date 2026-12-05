@@ -16,8 +16,13 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
 import org.json.JSONObject
 
 class MainActivity : Activity() {
@@ -117,6 +122,34 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = true
         web.addJavascriptInterface(Ponte(), "TetoNative")
+        WebView.setWebContentsDebuggingEnabled(true)
+
+        // Sem WebViewClient o Android abre links como página externa e a engrenagem não funciona.
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val scheme = request.url.scheme
+                return !(scheme == "file" || scheme == "about" || scheme == "data")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                atualizarEstadoNaTela()
+                enviar()
+            }
+        }
+        // Mostra erros de JavaScript na tela, para sabermos o que está quebrando.
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "JS: ${m.message()} (linha ${m.lineNumber()})",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                return true
+            }
+        }
+
         web.loadUrl("file:///android_asset/web/index.html")
         setContentView(web)
     }
