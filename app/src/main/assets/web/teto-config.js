@@ -10,7 +10,8 @@
     resolucao:100,   /* escala de renderização do modelo 3D: 50 | 75 | 100 (%) */
     fps:60,          /* 30 | 60 */
     sombras:true,bordas:true,bloom:true,
-    economia:false   /* Otimização: economia total de bateria */
+    economia:false,  /* Otimização: economia total de bateria */
+    autoPerformance:true /* Ajuste automático por memória e desempenho medido */
   };
   var cfg={};
   try{cfg=JSON.parse(localStorage.getItem('teto-cfg')||'{}')}catch(e){cfg={}}
@@ -130,6 +131,7 @@
     c.toggle('sem-brilho',!e.brilho);
     traduz();
     if(window.TetoNative&&TetoNative.setEconomia){try{TetoNative.setEconomia(!!e.economia)}catch(_){}}
+    if(window.TetoNative&&TetoNative.applyConfig){try{TetoNative.applyConfig(JSON.stringify(e))}catch(_){}}
     try{window.dispatchEvent(new CustomEvent('teto-config',{detail:e}))}catch(_){}
   }
   window.TetoConfig={DEF:DEF,K:K,get:get,set:set,efetivo:efetivo,apply:apply,t:t,lang:lang,traduz:traduz};
@@ -137,3 +139,4 @@
   apply();
 })();
 /* FIM teto-config.js */
+                                                       
