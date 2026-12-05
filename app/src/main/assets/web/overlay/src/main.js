@@ -253,8 +253,12 @@ async function loadModel() {
   const response = await fetch('/model/teto.vrm', {
   cache: 'no-store'
 });
-  if (!response.ok) throw new Error(`Não foi possível abrir o VRM (${response.status}).`);
-  const original = await response.arrayBuffer();
+  if (!response.ok) {
+  const detail = await response.text();
+  throw new Error(
+    `Não foi possível abrir o VRM (${response.status}): ${detail}`
+  );
+  }
   const safeModel = rebuildGlbWithoutSkirtPhysics(original);
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
