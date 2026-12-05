@@ -286,6 +286,7 @@ async function loadModel() {
   );
 
   // O processador espera um GLB binário válido.
+  const original = await response.arrayBuffer();
   const safeModel = rebuildGlbWithoutSkirtPhysics(original);
 
   if (!(safeModel instanceof ArrayBuffer) || safeModel.byteLength < 20) {
