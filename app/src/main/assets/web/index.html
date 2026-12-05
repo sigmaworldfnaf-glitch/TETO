@@ -281,24 +281,15 @@ h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
 <div id="toast" role="status"></div>
 <script>
 (function(){
-  var on=false;
-  var start=document.getElementById('start');
-  var label=document.getElementById('startLabel');
-  var status=document.getElementById('status');
-  var T=TetoConfig.t;
+  var on=false, base=[8,14,3], timer;
+  var start=document.getElementById('start'), label=document.getElementById('startLabel'), status=document.getElementById('status');
+  function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){el.classList.remove('on')},1600)}
+  var real=false, last=null, T=TetoConfig.t;
   function $(id){return document.getElementById(id)}
-  function toast(text){
-    var el=$('toast'); if(!el)return;
-    el.textContent=text; el.classList.add('on');
-    clearTimeout(toast.timer);
-    toast.timer=setTimeout(function(){el.classList.remove('on')},2400);
-  }
-  function setActive(active){
-    on=!!active;
-    start.setAttribute('aria-pressed',String(on));
-    label.textContent=T(on?'stop':'start');
-    status.textContent=T(on?'st.on':'st.idle');
-    if(window.TetoNative&&TetoNative.setAtiva){try{TetoNative.setAtiva(on)}catch(_){}}
-  }
-  window.TetoHomeSetActive=setActive;
-  window.TetoStats={update:fun
+  /* s = {ramTeto, ramLivre, ramTotal (MB), cpu, bateria, rede (%)} */
+  function show(s){
+    last=s;
+    $('ram').textContent=Math.round(s.ramTeto);
+    $('ramFree').textContent=T('ram.free',{n:Math.round(s.ramLivre)});
+    $('ramTotal').textContent=T('ram.total',{n:Math.round(s.ramTotal)});
+    $('f3').style.width=Math.min(100,s.ramTeto/s.ramT
