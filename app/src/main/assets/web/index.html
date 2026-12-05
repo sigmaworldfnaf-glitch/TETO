@@ -7,6 +7,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌀%3C/text%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
 <script>
+/* DIAGNÓSTICO: mostra na tela qualquer erro de JavaScript */
+window.onerror=function(m,u,l){
+  var c=document.getElementById('chip')||document.getElementById('status');
+  if(c)c.textContent='ERRO: '+m+' (linha '+l+')';
+};
+</script>
+<script>
 (function(){function a(){var k=Math.min(innerWidth/390,innerHeight/760);k=Math.max(.8,Math.min(1.3,k));document.documentElement.style.fontSize=(16*k)+'px'}a();addEventListener('resize',a);addEventListener('orientationchange',a)})();
 </script>
 <script>
@@ -289,8 +296,4 @@ h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
   /* s = {ramTeto, ramLivre, ramTotal (MB), cpu, bateria, rede (%)} */
   function show(s){
     last=s;
-    $('ram').textContent=Math.round(s.ramTeto);
-    $('ramFree').textContent=T('ram.free',{n:Math.round(s.ramLivre)});
-    $('ramTotal').textContent=T('ram.total',{n:Math.round(s.ramTotal)});
-    var usada=Math.max(1,s.ramTotal-s.ramLivre);
-    
+   
