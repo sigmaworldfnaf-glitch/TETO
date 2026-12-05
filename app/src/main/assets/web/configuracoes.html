@@ -141,7 +141,6 @@
     c.toggle('sem-brilho',!e.brilho);
     traduz();
     if(window.TetoNative&&TetoNative.setEconomia){try{TetoNative.setEconomia(!!e.economia)}catch(_){}}
-    if(window.TetoNative&&TetoNative.applyConfig){try{TetoNative.applyConfig(JSON.stringify(e))}catch(_){}}
     try{window.dispatchEvent(new CustomEvent('teto-config',{detail:e}))}catch(_){}
   }
   window.TetoConfig={DEF:DEF,K:K,get:get,set:set,efetivo:efetivo,apply:apply,t:t,lang:lang,traduz:traduz};
@@ -281,4 +280,6 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
         <div class="row" data-eco><button class="sw" role="switch" data-k="bloom" data-i18n-aria="k.bloom" aria-label="Brilho no modelo"></button><span data-i18n="k.bloom">Brilho no modelo</span></div>
       </div>
       <div class="page dense" id="otimizacao">
-        <div class="row"><button class="sw" role="switch" data-k="economia" data-i18n-aria="k.economia" aria-label="Economia total de bateria"></button><span data-i18n="k.economia">Economia total d
+        <div class="row"><button class="sw" role="switch" data-k="economia" data-i18n-aria="k.economia" aria-label="Economia total de bateria"></button><span data-i18n="k.economia">Economia total de bateria</span></div>
+        <div class="eco-box">
+          <p class="note" data-i18n="eco.note">Ao ligar
