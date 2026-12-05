@@ -14,6 +14,7 @@ import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import java.util.concurrent.atomic.AtomicBoolean
 import android.os.SystemClock
 import android.provider.Settings
 import android.webkit.ConsoleMessage
@@ -37,6 +38,7 @@ class MainActivity : Activity() {
     private var ultimoRelogio = 0L
     private var ultimoCpuMs = 0L
     private var ultimoBytes = -1L
+    private val instalandoModelo = AtomicBoolean(false)
 
     private val laco = object : Runnable {
         override fun run() {
@@ -61,7 +63,54 @@ class MainActivity : Activity() {
 
         /** Retorna: started, stopped ou permission. */
         @JavascriptInterface
+        fun isModelInstalled(): Boolean = VrmEncryption.hasModel(this@MainActivity)
+
+        @JavascriptInterface
+        fun installModel(): String {
+            if (VrmEncryption.hasModel(this@MainActivity)) return "installed"
+            if (!instalandoModelo.compareAndSet(false, true)) return "installing"
+
+            Thread {
+                try {
+                    assets.openFd("model/teto.vrm").use { descriptor ->
+                        val total = descriptor.length
+                        descriptor.createInputStream().use { stream ->
+                            var lastPercent = -1
+                            VrmEncryption.importAndEncrypt(this@MainActivity, stream, total) { done, size ->
+                                val percent = if (size > 0L) (done * 100L / size).toInt().coerceIn(0, 100) else 0
+                                if (percent != lastPercent) {
+                                    lastPercent = percent
+                                    runOnUiThread {
+                                        if (::web.isInitialized) web.evaluateJavascript(
+                                            "window.TetoModelInstallProgress&&TetoModelInstallProgress($percent,false,'')", null
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    runOnUiThread {
+                        if (::web.isInitialized) web.evaluateJavascript(
+                            "window.TetoModelInstallProgress&&TetoModelInstallProgress(100,true,'')", null
+                        )
+                    }
+                } catch (error: Exception) {
+                    val message = JSONObject.quote(error.message ?: "Falha ao instalar o modelo")
+                    runOnUiThread {
+                        if (::web.isInitialized) web.evaluateJavascript(
+                            "window.TetoModelInstallProgress&&TetoModelInstallProgress(0,false,$message)", null
+                        )
+                    }
+                } finally {
+                    instalandoModelo.set(false)
+                }
+            }.start()
+            return "installing"
+        }
+
+        @JavascriptInterface
         fun toggleOverlay(): String {
+            if (!VrmEncryption.hasModel(this@MainActivity)) return "model_missing"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
                 prefs.edit().putBoolean("pending_overlay_start", true).apply()
                 runOnUiThread {
@@ -133,6 +182,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 atualizarEstadoNaTela()
+                web.evaluateJavascript("window.TetoModelSetInstalled&&TetoModelSetInstalled(${VrmEncryption.hasModel(this@MainActivity)})", null)
                 enviar()
             }
         }
@@ -162,7 +212,7 @@ class MainActivity : Activity() {
 
         if (prefs.getBoolean("pending_overlay_start", false)) {
             prefs.edit().putBoolean("pending_overlay_start", false).apply()
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+            if (VrmEncryption.hasModel(this) && (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))) {
                 startOverlayService()
             }
         }
