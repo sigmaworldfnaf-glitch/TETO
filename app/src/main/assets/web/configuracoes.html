@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teto — configurações</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+(function(){function a(){var k=Math.min(innerWidth/390,innerHeight/760);k=Math.max(.8,Math.min(1.3,k));document.documentElement.style.fontSize=(16*k)+'px'}a();addEventListener('resize',a);addEventListener('orientationchange',a)})();
+</script>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#070305; --panel:#150a0d; --line:#3a1219;
+  --red:#e0173f; --red-hi:#ff4a6b; --wine:#6e0f24;
+  --ink:#f6eef0; --mute:#a58a91;
+  --display:"Fredoka","Trebuchet MS",sans-serif;
+  --body:"Fredoka","Trebuchet MS",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+*{-webkit-tap-highlight-color:transparent}
+button{-webkit-user-select:none;user-select:none;outline:none;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);min-height:100vh;display:flex;justify-content:center}
+.app{width:100%;max-width:27.5rem;min-height:100vh;padding:0.875rem 0.875rem 1.125rem;display:flex;flex-direction:column;gap:0.875rem}
+header{display:flex;align-items:center;gap:0.75rem;padding:0 0.25rem}
+h1{font:600 1.5rem/1 var(--display);margin:0}
+.back{width:2.75rem;height:2.75rem;border-radius:0.875rem;border:1px solid var(--red);display:grid;place-items:center;color:var(--red-hi)}
+.back svg{width:1.375rem;height:1.375rem}
+.back:active{background:var(--panel)}
+
+.card{flex:1;display:flex;flex-direction:column;background:var(--panel);border:2px solid var(--red);border-radius:2.125rem;padding:1.125rem;box-shadow:0 0 0 rgba(224,23,63,0);transition:box-shadow .3s}
+.card.glow{box-shadow:0 0 2.375rem -0.75rem rgba(224,23,63,.6)}
+
+/* topo oval: título da página e a bola que vira a página */
+.cap{padding:0.5rem 0.25rem 0.25rem;text-align:center}
+.title{font:600 1.75rem/1 var(--display);margin-bottom:1.375rem}
+.pill{position:relative;width:78%;height:3.375rem;margin:0 auto;border-radius:1.875rem;background:#2a1318;box-shadow:inset 0 0 0 1.5px var(--wine);touch-action:none;cursor:grab}
+.ball{position:absolute;top:0.312rem;left:0.312rem;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--red);box-shadow:0 0 0 0.188rem rgba(255,255,255,.9) inset,0 0 1rem rgba(224,23,63,.7)}
+.stops{display:flex;justify-content:space-between;width:78%;margin:0.75rem auto 0;font-size:0.875rem;color:var(--mute)}
+.stops span.on{color:var(--red-hi)}
+
+/* tambor: as páginas ficam em um cilindro que gira 360° */
+.book{position:relative;flex:1;min-height:15rem;margin-top:1.25rem;perspective:62.5rem;overflow:hidden;touch-action:pan-y;cursor:grab}
+.drum{position:absolute;inset:0;transform-style:preserve-3d}
+.page{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--panel);display:flex;flex-direction:column;justify-content:space-evenly;gap:0.75rem;padding:0.5rem 1rem;border:1.5px solid var(--line);border-radius:1.5rem}
+.snap .drum{transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.snap .ball{transition:left .45s cubic-bezier(.2,.8,.2,1)}
+.hint{margin:0.875rem 0 0;text-align:center;font-size:0.812rem;color:var(--mute)}
+.row{display:flex;align-items:center;gap:1rem;min-height:3.75rem}
+.row span{font-size:1.125rem;font-weight:500;line-height:1.25}
+
+/* interruptor: caixa dividida, como no esboço */
+.sw{position:relative;flex:none;width:4.125rem;height:2.5rem;border-radius:0.812rem;background:#2a1318;box-shadow:inset 0 0 0 1.5px var(--wine);transition:background .2s}
+.sw::after{content:"";position:absolute;top:0.25rem;left:0.25rem;width:1.75rem;height:2rem;border-radius:0.625rem;background:var(--mute);transition:transform .2s,background .2s}
+.sw[aria-checked="true"]{background:var(--wine);box-shadow:inset 0 0 0 1.5px var(--red)}
+.sw[aria-checked="true"]::after{transform:translateX(1.625rem);background:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <button class="back" id="back" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6 4 12l6 6"/><path d="M4 12h10a6 6 0 0 1 6 6"/></svg></button>
+    <h1>Configurações</h1>
+  </header>
+
+  <section class="card glow" id="card">
+    <div class="cap">
+      <div class="title" id="title">Visual</div>
+      <div class="pill" id="pill"><i class="ball" id="ball"></i></div>
+      <div class="stops" id="stops"><span class="on">Visual</span><span>Cérebro</span><span>Sistema</span></div>
+    </div>
+
+    <div class="book" id="book"><div class="drum" id="drum">
+      <div class="page">
+        <div class="row"><button class="sw" role="switch" data-k="brilho" aria-label="Brilho vermelho"></button><span>Brilho vermelho</span></div>
+        <div class="row"><button class="sw" role="switch" data-k="anim" aria-label="Animações da tela"></button><span>Animações da tela</span></div>
+        <div class="row"><button class="sw" role="switch" data-k="medidor" aria-label="Mostrar medidor de RAM"></button><span>Mostrar medidor de RAM</span></div>
+      </div>
+      <div class="page">
+        <div class="row"><button class="sw" role="switch" data-k="emocoes" aria-label="Emoções pela RAM"></button><span>Emoções pela RAM</span></div>
+        <div class="row"><button class="sw" role="switch" data-k="falar" aria-label="Falar sozinha"></button><span>Falar sozinha</span></div>
+        <div class="row"><button class="sw" role="switch" data-k="lembrar" aria-label="Lembrar de mim"></button><span>Lembrar de mim</span></div>
+      </div>
+      <div class="page">
+        <div class="row"><button class="sw" role="switch" data-k="economia" aria-label="Economia de bateria"></button><span>Economia de bateria</span></div>
+        <div class="row"><button class="sw" role="switch" data-k="boot" aria-label="Iniciar com o celular"></button><span>Iniciar com o celular</span></div>
+        <div class="row"><button class="sw" role="switch" data-k="aviso" aria-label="Avisar quando a RAM acabar"></button><span>Avisar quando a RAM acabar</span></div>
+      </div>
+      </div>
+    </div>
+    <p class="hint">Gire a bola ou arraste as opções</p>
+  </section>
+</main>
+<script>
+(function(){
+  var NAMES=['Visual','Cérebro','Sistema'], N=NAMES.length, STEP=360/N, ang=0;
+  var DEF={brilho:true,anim:true,medidor:true,emocoes:true,falar:true,lembrar:true,economia:false,boot:false,aviso:true};
+  var cfg={};
+  try{cfg=JSON.parse(localStorage.getItem('teto-cfg')||'{}')}catch(e){}
+  function get(k){return cfg[k]===undefined?DEF[k]:cfg[k]}
+  function save(){try{localStorage.setItem('teto-cfg',JSON.stringify(cfg))}catch(e){}}
+
+  var card=document.getElementById('card'), pill=document.getElementById('pill'), ball=document.getElementById('ball');
+  var title=document.getElementById('title'), stops=document.querySelectorAll('#stops span');
+  var pages=document.querySelectorAll('.page'), book=document.getElementById('book'), drum=document.getElementById('drum');
+
+  function raio(){return book.clientWidth/2/Math.tan(Math.PI/N)}
+  function layout(){
+    var r=raio();
+    for(var k=0;k<N;k++)pages[k].style.transform='rotateY('+(k*STEP)+'deg) translateZ('+r+'px)';
+    render();centro();
+  }
+  function render(){
+    drum.style.transform='translateZ('+(-raio())+'px) rotateY('+(-ang)+'deg)';
+    var near=((Math.round(ang/STEP)%N)+N)%N;
+    for(var k=0;k<N;k++){
+      pages[k].style.pointerEvents=(k===near)?'auto':'none';
+      stops[k].className=(k===near)?'on':'';
+    }
+    title.textContent=NAMES[near];
+  }
+  function centro(){ball.style.left=((pill.clientWidth-ball.offsetWidth)/2)+'px'}
+  function encaixa(vel){
+    card.classList.add('snap');
+    var alvo=ang/STEP;
+    if(vel&&Math.abs(vel)>.4)alvo=vel>0?Math.ceil(alvo-.0001):Math.floor(alvo+.0001);
+    ang=Math.round(alvo)*STEP;
+    render();centro();
+  }
+
+  /* arrastar as opções (tambor) */
+  var d={on:false,x:0,a:0,id:null,t:0,v:0,lx:0,lt:0};
+  book.addEventListener('pointerdown',function(e){d.id=e.pointerId;d.x=e.clientX;d.a=ang;d.on=false;d.lx=e.clientX;d.lt=e.timeStamp;d.v=0});
+  book.addEventListener('pointermove',function(e){
+    if(d.id!==e.pointerId)return;
+    var dx=e.clientX-d.x;
+    if(!d.on&&Math.abs(dx)>8){d.on=true;card.classList.remove('snap');try{book.setPointerCapture(e.pointerId)}catch(_){}}
+    if(d.on){
+      ang=d.a-dx*.48;render();
+      var dt=Math.max(1,e.timeStamp-d.lt);d.v=(e.clientX-d.lx)/dt;d.lx=e.clientX;d.lt=e.timeStamp;
+    }
+  });
+  function fimTambor(e){
+    if(d.id!==e.pointerId)return;
+    d.id=null;
+    if(d.on){d.on=false;encaixa(-d.v)}
+  }
+  book.addEventListener('pointerup',fimTambor);
+  book.addEventListener('pointercancel',fimTambor);
+
+  /* girar pela bola: ela volta ao centro ao soltar */
+  var g={on:false,x:0,a:0};
+  pill.addEventListener('pointerdown',function(e){
+    g.on=true;g.x=e.clientX;g.a=ang;card.classList.remove('snap');pill.setPointerCapture(e.pointerId);
+  });
+  pill.addEventListener('pointermove',function(e){
+    if(!g.on)return;
+    var dx=e.clientX-g.x, meio=(pill.clientWidth-ball.offsetWidth)/2-5;
+    var m=Math.max(-meio,Math.min(meio,dx));
+    ball.style.left=((pill.clientWidth-ball.offsetWidth)/2+m)+'px';
+    ang=g.a+dx*.9;render();
+  });
+  function fimBola(){if(!g.on)return;g.on=false;encaixa(0)}
+  pill.addEventListener('pointerup',fimBola);
+  pill.addEventListener('pointercancel',fimBola);
+
+  function aplica(){
+    card.classList.toggle('glow',get('brilho'));
+    document.querySelectorAll('.sw').forEach(function(b){b.setAttribute('aria-checked',get(b.dataset.k))});
+  }
+  document.querySelectorAll('.sw').forEach(function(b){
+    b.addEventListener('click',function(){cfg[b.dataset.k]=!get(b.dataset.k);save();aplica()});
+  });
+  document.getElementById('back').addEventListener('click',function(){
+    if(history.length>1){history.back()}else{location.href='index.html'}
+  });
+  window.addEventListener('resize',layout);
+  aplica();layout();
+})();
+</script>
+</body>
+  </html>
+  
