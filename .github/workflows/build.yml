@@ -41,6 +41,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Teto.apk
-          gh release delete teto-apk --repo ${{ github.repository }} --yes --cleanup-tag || true
-          gh release create teto-apk Teto.apk --repo ${{ github.repository }} --title "Teto APK" --notes "Build automático da branch layout-teto"
-          
+
+          gh release delete teto-apk \
+            --repo ${{ github.repository }} \
+            --yes \
+            --cleanup-tag || true
+
+          gh release create teto-apk Teto.apk \
+            --repo ${{ github.repository }} \
+            --title "Teto APK" \
+            --notes "Build automático da Teto"
