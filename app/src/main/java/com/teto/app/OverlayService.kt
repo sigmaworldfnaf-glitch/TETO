@@ -69,13 +69,15 @@ class OverlayService : Service() {
     private var walkUntil = 0L
     private var config = JSONObject()
     private var attached = false
+    private var deviceIsLowRam = false
     private var lastReportedWalking = false
     private var lastReportedDirection = 1
 
     private val physicsLoop = object : Runnable {
         override fun run() {
             tickPhysics()
-            val fps = config.optInt("fps", 60).coerceIn(30, 60)
+            val auto = config.optBoolean("autoPerformance", true)
+            val fps = if (auto && deviceIsLowRam) 30 else config.optInt("fps", if (auto) 30 else 60).coerceIn(30, 60)
             handler.postDelayed(this, if (fps <= 30) 33L else 16L)
         }
     }
@@ -83,6 +85,9 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        deviceIsLowRam = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
+        } else false
         assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -233,6 +238,16 @@ class OverlayService : Service() {
 
     private inner class OverlayBridge {
         @JavascriptInterface fun getConfigJson(): String = config.toString()
+        @JavascriptInterface fun getDeviceProfileJson(): String {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            val memory = android.app.ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memory)
+            val lowRam = deviceIsLowRam
+            val totalMb = memory.totalMem / (1024L * 1024L)
+            val cores = Runtime.getRuntime().availableProcessors()
+            return JSONObject().put("totalRamMb", totalMb).put("cores", cores)
+                .put("lowRam", lowRam).put("sdk", Build.VERSION.SDK_INT).toString()
+        }
         @JavascriptInterface fun dragBy(dxDp: Float, dyDp: Float) {
             handler.post {
                 if (!dragging) dragging = true
