@@ -250,7 +250,9 @@ function setupProceduralBones() {
 
 async function loadModel() {
   showMessage('Carregando a Teto…');
-  const response = await fetch('model/teto.vrm', { cache: 'force-cache' });
+  const response = await fetch('/model/teto.vrm', {
+  cache: 'no-store'
+});
   if (!response.ok) throw new Error(`Não foi possível abrir o VRM (${response.status}).`);
   const original = await response.arrayBuffer();
   const safeModel = rebuildGlbWithoutSkirtPhysics(original);
