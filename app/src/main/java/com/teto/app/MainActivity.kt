@@ -28,6 +28,12 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
 
+    // Asset da Release Teto-vrm. O repositório precisa estar público para download sem token.
+    private companion object {
+        const val MODEL_DOWNLOAD_URL =
+            "https://github.com/sigmaworldfnaf-glitch/TETO/releases/download/Teto-vrm/teto.vrm"
+    }
+
     private lateinit var web: WebView
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences(OverlayService.PREFS, MODE_PRIVATE) }
@@ -72,33 +78,30 @@ class MainActivity : Activity() {
 
             Thread {
                 try {
-                    assets.openFd("model/teto.vrm").use { descriptor ->
-                        val total = descriptor.length
-                        descriptor.createInputStream().use { stream ->
-                            var lastPercent = -1
-                            VrmEncryption.importAndEncrypt(this@MainActivity, stream, total) { done, size ->
-                                val percent = if (size > 0L) (done * 100L / size).toInt().coerceIn(0, 100) else 0
-                                if (percent != lastPercent) {
-                                    lastPercent = percent
-                                    runOnUiThread {
-                                        if (::web.isInitialized) web.evaluateJavascript(
-                                            "window.TetoModelInstallProgress&&TetoModelInstallProgress($percent,false,'')", null
-                                        )
-                                    }
-                                }
-                            }
+                    VrmEncryption.downloadAndEncrypt(
+                        this@MainActivity,
+                        MODEL_DOWNLOAD_URL
+                    ) { percent, stage ->
+                        val safeStage = JSONObject.quote(stage)
+                        runOnUiThread {
+                            if (::web.isInitialized) web.evaluateJavascript(
+                                "window.TetoModelInstallProgress&&TetoModelInstallProgress($percent,false,$safeStage)", null
+                            )
                         }
                     }
                     runOnUiThread {
-                        if (::web.isInitialized) web.evaluateJavascript(
-                            "window.TetoModelInstallProgress&&TetoModelInstallProgress(100,true,'')", null
-                        )
+                        if (::web.isInitialized) {
+                            web.evaluateJavascript(
+                                "window.TetoModelInstallProgress&&TetoModelInstallProgress(100,true,'')", null
+                            )
+                            web.evaluateJavascript("window.TetoModelSetInstalled&&TetoModelSetInstalled(true)", null)
+                        }
                     }
                 } catch (error: Exception) {
                     val message = JSONObject.quote(error.message ?: "Falha ao instalar o modelo")
                     runOnUiThread {
                         if (::web.isInitialized) web.evaluateJavascript(
-                            "window.TetoModelInstallProgress&&TetoModelInstallProgress(0,false,$message)", null
+                            "window.TetoModelInstallProgress&&TetoModelInstallProgress(0,false,$message,true)", null
                         )
                     }
                 } finally {
