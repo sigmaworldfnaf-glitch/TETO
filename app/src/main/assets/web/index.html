@@ -292,4 +292,5 @@ h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
     $('ram').textContent=Math.round(s.ramTeto);
     $('ramFree').textContent=T('ram.free',{n:Math.round(s.ramLivre)});
     $('ramTotal').textContent=T('ram.total',{n:Math.round(s.ramTotal)});
-    $('f3').style.width=Math.min(100,s.ramTeto/s.ramT
+    var usada=Math.max(1,s.ramTotal-s.ramLivre);
+    
