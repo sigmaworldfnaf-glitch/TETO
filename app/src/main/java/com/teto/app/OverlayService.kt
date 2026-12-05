@@ -89,6 +89,17 @@ class OverlayService : Service() {
             (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
         } else false
         assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/model/", object : WebViewAssetLoader.PathHandler {
+                override fun handle(path: String): android.webkit.WebResourceResponse? {
+                    if (path != "teto.vrm") return null
+                    return try {
+                        android.webkit.WebResourceResponse(
+                            "model/gltf-binary", "application/octet-stream",
+                            VrmEncryption.openDecryptedStream(this@OverlayService)
+                        )
+                    } catch (_: Exception) { null }
+                }
+            })
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
         loadConfig()
