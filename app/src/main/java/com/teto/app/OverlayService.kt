@@ -93,11 +93,31 @@ class OverlayService : Service() {
                 override fun handle(path: String): android.webkit.WebResourceResponse? {
                     if (path != "teto.vrm") return null
                     return try {
-                        android.webkit.WebResourceResponse(
-                            "model/gltf-binary", "application/octet-stream",
-                            VrmEncryption.openDecryptedStream(this@OverlayService)
-                        )
-                    } catch (_: Exception) { null }
+    android.webkit.WebResourceResponse(
+        "model/gltf-binary",
+        null,
+        VrmEncryption.openDecryptedStream(this@OverlayService)
+    )
+} catch (error: Exception) {
+    android.util.Log.e(
+        "TetoOverlay",
+        "Falha ao abrir o VRM",
+        error
+    )
+
+    val detail = error.message ?: error.javaClass.simpleName
+
+    android.webkit.WebResourceResponse(
+        "text/plain",
+        "UTF-8",
+        500,
+        "VRM load failed",
+        mapOf("Cache-Control" to "no-store"),
+        java.io.ByteArrayInputStream(
+            detail.toByteArray(Charsets.UTF_8)
+        )
+    )
+                    }
                 }
             })
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
