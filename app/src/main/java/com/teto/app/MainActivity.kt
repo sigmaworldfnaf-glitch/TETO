@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var ativa = false
+    private var economia = false
     private var bateriaInicio = -1
 
     private var ultimoRelogio = 0L
@@ -31,11 +32,16 @@ class MainActivity : Activity() {
     private val laco = object : Runnable {
         override fun run() {
             enviar()
-            handler.postDelayed(this, 1000)
+            handler.postDelayed(this, if (economia) 5000L else 1000L)
         }
     }
 
     inner class Ponte {
+        @JavascriptInterface
+        fun setEconomia(valor: Boolean) {
+            runOnUiThread { economia = valor }
+        }
+
         @JavascriptInterface
         fun setAtiva(valor: Boolean) {
             runOnUiThread {
