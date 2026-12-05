@@ -249,61 +249,139 @@ function setupProceduralBones() {
 }
 
 async function loadModel() {
-  showMessage('Carregando a Teto…');
-  const response = await fetch('/model/teto.vrm', {
-  cache: 'no-store'
-});
-  if (!response.ok) {
-    const detail = await response.text();
+  // Etapa 1: solicitar ao Android o VRM já descriptografado.
+  showMessage('1/3 - Conectando ao modelo...');
+
+  let response;
+  try {
+    response = await fetch('/model/teto.vrm', {
+      cache: 'no-store'
+    });
+  } catch (error) {
     throw new Error(
-      `Não foi possível abrir o VRM (${response.status}): ${detail}`
+      `Falha ao conectar ao modelo: ${error?.message || error}`
     );
   }
 
-  // Lê os bytes do VRM retornados pelo Android.
-  const original = await response.arrayBuffer();
-  if (!original || original.byteLength === 0) {
-    throw new Error('O arquivo VRM está vazio.');
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(
+      `Não foi possível abrir o VRM (${response.status}): ${detail || response.statusText}`
+    );
   }
+
+  // Etapa 2: receber todos os bytes do arquivo.
+  showMessage('2/3 - Recebendo VRM...');
+
+  const original = await response.arrayBuffer();
+
+  if (!original || original.byteLength === 0) {
+    throw new Error('O arquivo VRM foi recebido vazio.');
+  }
+
+  console.info(
+    '[Teto] VRM recebido:',
+    original.byteLength,
+    'bytes'
+  );
+
+  // O processador espera um GLB binário válido.
   const safeModel = rebuildGlbWithoutSkirtPhysics(original);
+
+  if (!(safeModel instanceof ArrayBuffer) || safeModel.byteLength < 20) {
+    throw new Error('O arquivo recebido não é um GLB válido ou está incompleto.');
+  }
+
+  const glbMagic = new DataView(safeModel).getUint32(0, true);
+  if (glbMagic !== 0x46546c67) {
+    throw new Error('O arquivo recebido não possui assinatura GLB. Verifique o VRM instalado.');
+  }
+
+  // Etapa 3: interpretar o VRM com Three.js.
+  showMessage('3/3 - Processando modelo...');
+
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
-  const gltf = await new Promise((resolve, reject) => {
-    loader.parse(safeModel, new URL('model/', window.location.href).href, resolve, reject);
-  });
-  vrm = gltf.userData.vrm;
-  if (!vrm) throw new Error('O arquivo foi carregado, mas o renderizador não encontrou os dados VRM.');
 
-  if (VRMUtils?.rotateVRM0) VRMUtils.rotateVRM0(vrm);
-  if (VRMUtils?.removeUnnecessaryVertices) VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  let gltf;
+  try {
+    gltf = await new Promise((resolve, reject) => {
+      loader.parse(
+        safeModel,
+        new URL('model/', window.location.href).href,
+        resolve,
+        reject
+      );
+    });
+  } catch (error) {
+    throw new Error(
+      `O Three.js não conseguiu interpretar o VRM: ${error?.message || error}`
+    );
+  }
+
+  vrm = gltf.userData.vrm;
+  if (!vrm) {
+    throw new Error(
+      'O GLB foi interpretado, mas os dados VRM não foram encontrados.'
+    );
+  }
+
+  if (VRMUtils?.rotateVRM0) {
+    VRMUtils.rotateVRM0(vrm);
+  }
+
+  if (VRMUtils?.removeUnnecessaryVertices) {
+    VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  }
+
   modelRoot = new THREE.Group();
   scene.add(modelRoot);
   modelRoot.add(vrm.scene);
 
   vrm.scene.updateMatrixWorld(true);
+
   const bounds = new THREE.Box3().setFromObject(vrm.scene);
   const size = bounds.getSize(new THREE.Vector3());
   const safeHeight = Math.max(size.y, 0.5);
   const modelScale = 1.62 / safeHeight;
   const center = bounds.getCenter(new THREE.Vector3());
+
   vrm.scene.scale.setScalar(modelScale);
-  vrm.scene.position.set(-center.x * modelScale, -bounds.min.y * modelScale, -center.z * modelScale);
+  vrm.scene.position.set(
+    -center.x * modelScale,
+    -bounds.min.y * modelScale,
+    -center.z * modelScale
+  );
+
   vrm.scene.traverse(object => {
     object.frustumCulled = false;
-    if (object.isMesh) {
-      object.castShadow = true;
-      object.receiveShadow = true;
-      if (object.material) {
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        for (const material of materials) {
-          if ('emissiveIntensity' in material && runtime.brilho) material.emissiveIntensity = Math.max(material.emissiveIntensity || 0, 0.08);
-        }
+
+    if (!object.isMesh) return;
+
+    object.castShadow = true;
+    object.receiveShadow = true;
+
+    if (!object.material) return;
+
+    const materials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+
+    for (const material of materials) {
+      if ('emissiveIntensity' in material && runtime.brilho) {
+        material.emissiveIntensity = Math.max(
+          material.emissiveIntensity || 0,
+          0.08
+        );
       }
     }
   });
+
   setupProceduralBones();
-  showMessage('', false);
   resizeRenderer();
+  showMessage('', false);
+
+  console.info('[Teto] VRM carregado e preparado com sucesso.');
 }
 
 function animateModel(dt) {
@@ -401,4 +479,4 @@ async function init() {
 init();
 
 
-    
+  
