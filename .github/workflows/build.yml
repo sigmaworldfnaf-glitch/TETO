@@ -20,6 +20,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Gerar overlay.bundle.js
+        run: |
+          npm install
+          npm run build:overlay
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
@@ -34,3 +43,4 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk Teto.apk
           gh release delete teto-apk --repo ${{ github.repository }} --yes --cleanup-tag || true
           gh release create teto-apk Teto.apk --repo ${{ github.repository }} --title "Teto APK" --notes "Build automático da branch layout-teto"
+          
