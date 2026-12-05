@@ -1,0 +1,15 @@
+
+{
+  "name": "teto-overlay",
+  "private": true,
+  "scripts": {
+    "build:overlay": "esbuild app/src/main/assets/web/overlay/src/main.js --bundle --format=iife --target=es2020 --outfile=app/src/main/assets/web/overlay/overlay.bundle.js"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.4.2",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
