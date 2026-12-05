@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-titulo="doc.home">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,7 +10,7 @@
 (function(){function a(){var k=Math.min(innerWidth/390,innerHeight/760);k=Math.max(.8,Math.min(1.3,k));document.documentElement.style.fontSize=(16*k)+'px'}a();addEventListener('resize',a);addEventListener('orientationchange',a)})();
 </script>
 <script>
-/* Configurações compartilhadas entre as telas (index e configuracoes).
+/* Configurações e idiomas compartilhados entre as telas (index e configuracoes).
    Tudo fica em localStorage['teto-cfg']. O renderizador 3D deve ler
    TetoConfig.efetivo() e escutar o evento 'teto-config' para reagir a mudanças. */
 (function(){
@@ -18,6 +18,7 @@
     brilho:true,anim:true,medidor:true,
     emocoes:true,falar:true,lembrar:true,
     boot:false,aviso:true,
+    idioma:'',       /* 'pt' | 'en' | 'ja' ; vazio = idioma do aparelho */
     resolucao:100,   /* escala de renderização do modelo 3D: 50 | 75 | 100 (%) */
     fps:60,          /* 30 | 60 */
     sombras:true,bordas:true,bloom:true,
@@ -26,7 +27,98 @@
   var cfg={};
   try{cfg=JSON.parse(localStorage.getItem('teto-cfg')||'{}')}catch(e){cfg={}}
 
+  /* ---------- Textos: chave -> [português, inglês, japonês] ---------- */
+  var K={
+    'doc.set':['Teto — configurações','Teto — settings','Teto — 設定'],
+    'doc.home':['Teto — tela inicial','Teto — home','Teto — ホーム'],
+    'back':['Voltar','Back','戻る'],
+    'set.title':['Configurações','Settings','設定'],
+    'tabs.aria':['Abas de configurações','Settings tabs','設定タブ'],
+    'tab.visual':['Visual','Visual','表示'],
+    'tab.brain':['Cérebro','Brain','頭脳'],
+    'tab.system':['Sistema','System','システム'],
+    'tab.video':['Vídeo','Video','映像'],
+    'tab.opt':['Otimização','Optimize','最適化'],
+    'hint':['Toque em uma aba ou deslize para girar','Tap a tab or swipe to spin','タブをタップ、またはスワイプで回転'],
+    'k.brilho':['Brilho vermelho','Red glow','赤い輝き'],
+    'k.anim':['Animações da tela','Screen animations','画面アニメーション'],
+    'k.medidor':['Mostrar medidor de RAM','Show RAM meter','RAMメーターを表示'],
+    'k.emocoes':['Emoções pela RAM','Emotions from RAM','RAMによる感情'],
+    'k.falar':['Falar sozinha','Talk to herself','ひとりごと'],
+    'k.lembrar':['Lembrar de mim','Remember me','私を覚える'],
+    'k.boot':['Iniciar com o celular','Start with the phone','スマホ起動時に開始'],
+    'k.aviso':['Avisar quando a RAM acabar','Warn when RAM runs out','RAM不足を通知'],
+    'k.sombras':['Sombras suaves','Soft shadows','ソフトシャドウ'],
+    'k.bordas':['Bordas suavizadas','Smooth edges','エッジを滑らかに'],
+    'k.bloom':['Brilho no modelo','Model glow','モデルの発光'],
+    'k.economia':['Economia total de bateria','Full battery saving','バッテリー完全節約'],
+    'lang.label':['Idioma','Language','言語'],
+    'res.label':['Resolução do modelo','Model resolution','モデルの解像度'],
+    'res.aria':['Resolução do modelo 3D','3D model resolution','3Dモデルの解像度'],
+    'res.hint':['Menos pixels = menos RAM e bateria.','Fewer pixels = less RAM and battery.','ピクセルが少ないほどRAMとバッテリーを節約できます。'],
+    'fps.label':['Taxa de quadros','Frame rate','フレームレート'],
+    'video.lock':['Economia total ativa: o vídeo está no mínimo e os ajustes ficam travados.','Full battery saving is on: video is at minimum and the settings are locked.','完全節約がオン:映像は最低設定で、調整はロックされています。'],
+    'eco.note':['Ao ligar, a Teto roda no mínimo: resolução 50%, 30 FPS, sem sombras, bordas suavizadas, brilho e animações, e as medições de consumo ficam mais espaçadas.','When on, Teto runs at the minimum: 50% resolution, 30 FPS, no shadows, edge smoothing, glow or animations, and usage readings are taken less often.','オンにするとTetoは最小構成で動作します。解像度50%、30FPS、影・エッジの滑らか化・発光・アニメーションなし。使用量の計測も間隔が長くなります。'],
+    'st.idle':['Pronta quando você estiver','Ready when you are','いつでもどうぞ'],
+    'st.on':['Teto está ativa','Teto is active','Tetoは動作中'],
+    'start':['Começar','Start','スタート'],
+    'stop':['Parar','Stop','停止'],
+    'gear':['Configurações','Settings','設定'],
+    'cr.title':['Créditos','Credits','クレジット'],
+    'name.teto':['Kasane Teto','Kasane Teto','重音テト'],
+    'cr.character':['Personagem','Character','キャラクター'],
+    'cr.model':['Modelo 3D','3D model','3Dモデル'],
+    'cr.soon':['Em breve','Coming soon','近日公開'],
+    'cr.dev':['Desenvolvimento','Development','開発'],
+    'cr.indie':['Projeto independente','Independent project','個人プロジェクト'],
+    'cr.more':['Ver todos os créditos','See all credits','クレジットをすべて見る'],
+    'cr.less':['Mostrar menos','Show less','閉じる'],
+    'f.char.t':['Personagem — Kasane Teto','Character — Kasane Teto','キャラクター — 重音テト'],
+    'f.char.d':['Créditos e titularidade da personagem: inserir a atribuição oficial indicada pelos responsáveis.','Character credits and ownership: add the official attribution given by the rights holders.','キャラクターのクレジットと権利者:権利者が指定する公式の表記を記入してください。'],
+    'f.model.t':['Modelo 3D','3D model','3Dモデル'],
+    'f.model.d':['Nome do modelo, autor(a), página de origem e licença: a preencher.','Model name, author, source page and license: to be filled in.','モデル名、作者、配布元ページ、ライセンス:未記入。'],
+    'f.rig.t':['Rig, cabelo e acessórios','Rig, hair and accessories','リグ、髪、アクセサリー'],
+    'f.rig.d':['Autores e fontes dos componentes: a preencher, quando aplicável.','Authors and sources of the components: to be filled in, where applicable.','各パーツの作者と出典:該当する場合は記入してください。'],
+    'f.tex.t':['Texturas e materiais','Textures and materials','テクスチャとマテリアル'],
+    'f.tex.d':['Autores e fontes dos recursos utilizados: a preencher.','Authors and sources of the assets used: to be filled in.','使用素材の作者と出典:未記入。'],
+    'f.voice.t':['Voz e recursos de áudio','Voice and audio assets','音声・オーディオ素材'],
+    'f.voice.d':['Biblioteca, banco de voz ou criadores utilizados: a preencher.','Library, voicebank or creators used: to be filled in.','使用したライブラリ、音声ライブラリ、制作者:未記入。'],
+    'f.dev.t':['Desenvolvimento','Development','開発'],
+    'f.dev.d':['Companion AI — projeto independente. Interface e integração desenvolvidas pelo criador do aplicativo.','Companion AI — independent project. Interface and integration built by the app\u2019s creator.','Companion AI — 個人プロジェクト。UIと連携部分はアプリの制作者が開発しました。'],
+    'f.note':['Preencha cada crédito com o nome e o link exigidos pela licença. Não publique atribuições incompletas como se fossem confirmações de autoria.','Fill in each credit with the name and link the license requires. Don\u2019t publish incomplete attributions as if they were confirmed authorship.','各クレジットには、ライセンスで求められる名前とリンクを記入してください。不完全な表記を、作者確認済みのように公開しないでください。'],
+    'use.title':['Consumo','Usage','使用状況'],
+    'use.bat':['Bateria usada','Battery used','バッテリー消費'],
+    'use.net':['Rede','Network','ネットワーク'],
+    'ram.title':['RAM atual','Current RAM','現在のRAM'],
+    'ram.used':['MB usados pela Teto','MB used by Teto','MB（Teto使用分）'],
+    'ram.free':['{n} MB livres','{n} MB free','空き {n} MB'],
+    'ram.total':['de {n} MB','of {n} MB','全体 {n} MB'],
+    'chip.ok':['Memória tranquila. A Teto usa {p}% do que está em uso.','Memory is fine. Teto uses {p}% of what is in use.','メモリに余裕があります。使用中のうちTetoは{p}%です。'],
+    'chip.warn':['Memória no limite. A Teto usa {p}% do que está em uso.','Memory is getting tight. Teto uses {p}% of what is in use.','メモリが逼迫しています。使用中のうちTetoは{p}%です。'],
+    'chip.bad':['Pouca memória livre. A Teto usa {p}% do que está em uso.','Low free memory. Teto uses {p}% of what is in use.','空きメモリが少なくなっています。使用中のうちTetoは{p}%です。']
+  };
+  var IDX={pt:0,en:1,ja:2};
+
   function get(k){return cfg[k]===undefined?DEF[k]:cfg[k]}
+  function lang(){
+    var l=cfg.idioma;
+    if(!(l in IDX)){var n=String(navigator.language||'pt').slice(0,2).toLowerCase();l=(n in IDX)?n:'pt'}
+    return l;
+  }
+  function t(k,v){
+    var a=K[k], s=a?(a[IDX[lang()]]||a[0]):k;
+    if(v)for(var x in v)s=s.split('{'+x+'}').join(v[x]);
+    return s;
+  }
+  function traduz(){
+    if(!document.body)return;
+    var l=lang(), de=document.documentElement;
+    de.lang={pt:'pt-BR',en:'en',ja:'ja'}[l];
+    if(de.dataset.titulo)document.title=t(de.dataset.titulo);
+    document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=t(el.dataset.i18n)});
+    document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',t(el.dataset.i18nAria))});
+  }
+
   function set(k,v){
     cfg[k]=v;
     try{localStorage.setItem('teto-cfg',JSON.stringify(cfg))}catch(e){}
@@ -36,6 +128,7 @@
   function efetivo(){
     var e={};
     for(var k in DEF)e[k]=get(k);
+    e.idioma=lang();
     if(e.economia){
       e.resolucao=50;e.fps=30;
       e.sombras=false;e.bordas=false;e.bloom=false;
@@ -47,10 +140,12 @@
     var e=efetivo(), c=document.documentElement.classList;
     c.toggle('sem-anim',!e.anim);
     c.toggle('sem-brilho',!e.brilho);
+    traduz();
     if(window.TetoNative&&TetoNative.setEconomia){try{TetoNative.setEconomia(!!e.economia)}catch(_){}}
     try{window.dispatchEvent(new CustomEvent('teto-config',{detail:e}))}catch(_){}
   }
-  window.TetoConfig={DEF:DEF,get:get,set:set,efetivo:efetivo,apply:apply};
+  window.TetoConfig={DEF:DEF,K:K,get:get,set:set,efetivo:efetivo,apply:apply,t:t,lang:lang,traduz:traduz};
+  document.addEventListener('DOMContentLoaded',traduz);
   apply();
 })();
 </script>
@@ -60,8 +155,8 @@
   --bg:#070305; --panel:#150a0d; --line:#3a1219;
   --red:#e0173f; --red-hi:#ff4a6b; --wine:#6e0f24;
   --ink:#f6eef0; --mute:#a58a91;
-  --display:"Unbounded","Trebuchet MS",sans-serif;
-  --body:"Manrope","Segoe UI",sans-serif;
+  --display:"Unbounded","Trebuchet MS","Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  --body:"Manrope","Segoe UI","Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
@@ -116,6 +211,7 @@ h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
 .chip.bad{box-shadow:inset 0 0 0 1px var(--red);color:var(--red-hi)}
 
 .credits p{margin:0 0 0.562rem;font-size:0.812rem;line-height:1.35;color:var(--ink)}
+.credits em{font-style:normal}
 .credits p span{display:block;color:var(--mute);font-size:0.719rem}
 .credits p:last-of-type{margin:0}
 .credit-item{padding:.5rem .6rem;margin-bottom:.5rem;border:1px solid var(--line);border-radius:.75rem;background:rgba(42,19,24,.48)}
@@ -141,24 +237,24 @@ h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
 
   <div class="grid">
     <div class="col">
-      <button class="gear" id="gear" aria-label="Configurações">
+      <button class="gear" id="gear" data-i18n-aria="gear" aria-label="Configurações">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
       <section class="card credits">
-        <h2>Créditos</h2>
+        <h2 data-i18n="cr.title">Créditos</h2>
         <div id="creditsBrief">
-          <p>Kasane Teto<span>Personagem</span></p>
-          <p>Modelo 3D<span>Em breve</span></p>
-          <p>Desenvolvimento<span>Projeto independente</span></p>
+          <p><em data-i18n="name.teto">Kasane Teto</em><span data-i18n="cr.character">Personagem</span></p>
+          <p><em data-i18n="cr.model">Modelo 3D</em><span data-i18n="cr.soon">Em breve</span></p>
+          <p><em data-i18n="cr.dev">Desenvolvimento</em><span data-i18n="cr.indie">Projeto independente</span></p>
         </div>
         <div id="creditsFull" hidden>
-          <div class="credit-item"><strong>Personagem — Kasane Teto</strong><small>Créditos e titularidade da personagem: inserir a atribuição oficial indicada pelos responsáveis.</small></div>
-          <div class="credit-item"><strong>Modelo 3D</strong><small>Nome do modelo, autor(a), página de origem e licença: a preencher.</small></div>
-          <div class="credit-item"><strong>Rig, cabelo e acessórios</strong><small>Autores e fontes dos componentes: a preencher, quando aplicável.</small></div>
-          <div class="credit-item"><strong>Texturas e materiais</strong><small>Autores e fontes dos recursos utilizados: a preencher.</small></div>
-          <div class="credit-item"><strong>Voz e recursos de áudio</strong><small>Biblioteca, banco de voz ou criadores utilizados: a preencher.</small></div>
-          <div class="credit-item"><strong>Desenvolvimento</strong><small>Companion AI — projeto independente. Interface e integração desenvolvidas pelo criador do aplicativo.</small></div>
-          <p class="credits-note">Preencha cada crédito com o nome e o link exigidos pela licença. Não publique atribuições incompletas como se fossem confirmações de autoria.</p>
+          <div class="credit-item"><strong data-i18n="f.char.t">Personagem — Kasane Teto</strong><small data-i18n="f.char.d">Créditos e titularidade da personagem: inserir a atribuição oficial indicada pelos responsáveis.</small></div>
+          <div class="credit-item"><strong data-i18n="f.model.t">Modelo 3D</strong><small data-i18n="f.model.d">Nome do modelo, autor(a), página de origem e licença: a preencher.</small></div>
+          <div class="credit-item"><strong data-i18n="f.rig.t">Rig, cabelo e acessórios</strong><small data-i18n="f.rig.d">Autores e fontes dos componentes: a preencher, quando aplicável.</small></div>
+          <div class="credit-item"><strong data-i18n="f.tex.t">Texturas e materiais</strong><small data-i18n="f.tex.d">Autores e fontes dos recursos utilizados: a preencher.</small></div>
+          <div class="credit-item"><strong data-i18n="f.voice.t">Voz e recursos de áudio</strong><small data-i18n="f.voice.d">Biblioteca, banco de voz ou criadores utilizados: a preencher.</small></div>
+          <div class="credit-item"><strong data-i18n="f.dev.t">Desenvolvimento</strong><small data-i18n="f.dev.d">Companion AI — projeto independente. Interface e integração desenvolvidas pelo criador do aplicativo.</small></div>
+          <p class="credits-note" data-i18n="f.note">Preencha cada crédito com o nome e o link exigidos pela licença. Não publique atribuições incompletas como se fossem confirmações de autoria.</p>
         </div>
         <button class="credits-link" id="creditsBtn" type="button" aria-expanded="false">Ver todos os créditos</button>
       </section>
@@ -166,15 +262,15 @@ h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
 
     <div class="col">
       <section class="card">
-        <h2>Consumo</h2>
+        <h2 data-i18n="use.title">Consumo</h2>
         <div class="bar"><div class="row"><span>CPU</span><span id="v0">0%</span></div><div class="track"><div class="fill" id="f0"></div></div></div>
-        <div class="bar"><div class="row"><span>Bateria usada</span><span id="v1">0%</span></div><div class="track"><div class="fill" id="f1"></div></div></div>
-        <div class="bar"><div class="row"><span>Rede</span><span id="v2">0%</span></div><div class="track"><div class="fill" id="f2"></div></div></div>
+        <div class="bar"><div class="row"><span data-i18n="use.bat">Bateria usada</span><span id="v1">0%</span></div><div class="track"><div class="fill" id="f1"></div></div></div>
+        <div class="bar"><div class="row"><span data-i18n="use.net">Rede</span><span id="v2">0%</span></div><div class="track"><div class="fill" id="f2"></div></div></div>
       </section>
       <section class="card ram">
-        <h2>RAM atual</h2>
+        <h2 data-i18n="ram.title">RAM atual</h2>
         <b id="ram">0</b>
-        <small>MB usados pela Teto</small>
+        <small data-i18n="ram.used">MB usados pela Teto</small>
         <div class="track"><div class="fill" id="f3"></div></div>
         <div class="phone"><span id="ramFree">0 MB livres</span><span id="ramTotal">de 0 MB</span></div>
         <div class="chip" id="chip">Medindo a memória…</div>
@@ -188,59 +284,12 @@ h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
   var on=false, base=[8,14,3], timer;
   var start=document.getElementById('start'), label=document.getElementById('startLabel'), status=document.getElementById('status');
   function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){el.classList.remove('on')},1600)}
-  var real=false;
+  var real=false, last=null, T=TetoConfig.t;
   function $(id){return document.getElementById(id)}
   /* s = {ramTeto, ramLivre, ramTotal (MB), cpu, bateria, rede (%)} */
   function show(s){
+    last=s;
     $('ram').textContent=Math.round(s.ramTeto);
-    $('ramFree').textContent=Math.round(s.ramLivre)+' MB livres';
-    $('ramTotal').textContent='de '+Math.round(s.ramTotal)+' MB';
-    $('f3').style.width=Math.min(100,s.ramTeto/s.ramTotal*100)+'%';
-    var m=[s.cpu,Math.min(100,s.bateria*10),s.rede];
-    var t=[Math.round(s.cpu)+'%',(Math.round(s.bateria*10)/10)+'%',s.redeKbps!=null?Math.round(s.redeKbps)+' KB/s':Math.round(s.rede)+'%'];
-    for(var i=0;i<3;i++){
-      $('f'+i).style.width=Math.max(0,Math.min(100,m[i]))+'%';
-      $('v'+i).textContent=t[i];
-    }
-    var livrePct=s.ramLivre/s.ramTotal*100, usada=s.ramTotal-s.ramLivre, c=$('chip');
-    var parte=usada>0?Math.round(s.ramTeto/usada*100):0;
-    if(livrePct>=30){c.className='chip';c.textContent='Memória tranquila. A Teto usa '+parte+'% do que está em uso.'}
-    else if(livrePct>=15){c.className='chip warn';c.textContent='Memória no limite. A Teto usa '+parte+'% do que está em uso.'}
-    else{c.className='chip bad';c.textContent='Pouca memória livre. A Teto usa '+parte+'% do que está em uso.'}
-  }
-  /* O app Android chama: TetoStats.update({...}) com os valores reais */
-  window.TetoStats={update:function(s){real=true;show(s)}};
-  function tick(){
-    if(real)return;
-    show({
-      ramTeto:on?1006+Math.random()*40:380+Math.random()*20,
-      ramLivre:2300+Math.random()*60,
-      ramTotal:6144,
-      cpu:on?base[0]*3+Math.random()*12:base[0],
-      bateria:on?1+Math.random():0,
-      rede:on?base[2]*3+Math.random()*12:base[2]
-    });
-  }
-  start.addEventListener('click',function(){
-    on=!on;
-    start.setAttribute('aria-pressed',on);
-    label.textContent=on?'Parar':'Começar';
-    status.textContent=on?'Teto está ativa':'Pronta quando você estiver';
-    if(window.TetoNative){try{TetoNative.setAtiva(on)}catch(e){}}
-    tick();
-  });
-  document.getElementById('gear').addEventListener('click',function(){location.href='configuracoes.html'});
-  function agenda(){clearInterval(timer);timer=setInterval(tick,TetoConfig.efetivo().economia?6000:2500)}
-  window.addEventListener('teto-config',agenda);
-  var cBtn=$('creditsBtn');
-  cBtn.addEventListener('click',function(){
-    var abrir=$('creditsFull').hidden;
-    $('creditsFull').hidden=!abrir;$('creditsBrief').hidden=abrir;
-    cBtn.setAttribute('aria-expanded',abrir);
-    cBtn.textContent=abrir?'Mostrar menos':'Ver todos os créditos';
-  });
-  tick(); agenda();
-})();
-</script>
-</body>
-</html>
+    $('ramFree').textContent=T('ram.free',{n:Math.round(s.ramLivre)});
+    $('ramTotal').textContent=T('ram.total',{n:Math.round(s.ramTotal)});
+    $('f3').style.width=Math.min(100,s.ramTeto/s.ramT
