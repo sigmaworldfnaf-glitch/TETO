@@ -4,11 +4,13 @@ package com.teto.app
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
-import java.io.ByteArrayOutputStream
+import java.io.BufferedInputStream
+import java.io.DataInputStream
+import java.io.InputStream
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -41,71 +43,80 @@ object VrmEncryption {
     private fun modelFile(context: Context): File =
         File(File(context.filesDir, "secure"), "teto.vrm.enc")
 
-    fun importAndEncrypt(context: Context, input: java.io.InputStream) {
-        val output = ByteArrayOutputStream()
-        input.use { stream ->
-            val buffer = ByteArray(64 * 1024)
-            var total = 0
-            while (true) {
-                val count = stream.read(buffer)
-                if (count < 0) break
-                total += count
-                require(total <= MAX_MODEL_BYTES) {
-                    "O VRM excede o limite de 100 MB."
-                }
-                output.write(buffer, 0, count)
-            }
+    /** Criptografa em fluxo para evitar manter o VRM inteiro duplicado na RAM. */
+    fun importAndEncrypt(
+        context: Context,
+        input: java.io.InputStream,
+        totalBytes: Long,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ) {
+        val buffered = input.buffered()
+        buffered.mark(4)
+        val header = ByteArray(4)
+        val headerRead = buffered.read(header)
+        buffered.reset()
+        require(headerRead == 4 &&
+            header[0] == 0x67.toByte() && header[1] == 0x6c.toByte() &&
+            header[2] == 0x54.toByte() && header[3] == 0x46.toByte()) {
+            "O arquivo incluído não parece ser um VRM/GLB válido."
         }
-
-        val plain = output.toByteArray()
-        require(plain.size >= 4 &&
-            plain[0] == 0x67.toByte() &&
-            plain[1] == 0x6c.toByte() &&
-            plain[2] == 0x54.toByte() &&
-            plain[3] == 0x46.toByte()) {
-            "O arquivo selecionado não parece ser um VRM/GLB válido."
+        require(totalBytes in 4..MAX_MODEL_BYTES.toLong()) {
+            "O VRM excede o limite de 100 MB ou está vazio."
         }
 
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val encrypted = cipher.doFinal(plain)
-
         val target = modelFile(context)
         target.parentFile?.mkdirs()
         val temp = File(target.parentFile, "teto.vrm.enc.tmp")
-
-        temp.outputStream().use { stream ->
-            stream.write(cipher.iv)
-            stream.write(encrypted)
-            stream.flush()
-        }
-
-        if (target.exists() && !target.delete()) {
-            throw IllegalStateException("Não foi possível substituir o modelo antigo.")
-        }
-
-        if (!temp.renameTo(target)) {
-            temp.copyTo(target, overwrite = true)
+        var copied = 0L
+        try {
+            temp.outputStream().buffered().use { fileOut ->
+                fileOut.write(cipher.iv)
+                javax.crypto.CipherOutputStream(fileOut, cipher).use { encryptedOut ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = buffered.read(buffer)
+                        if (count < 0) break
+                        copied += count
+                        require(copied <= MAX_MODEL_BYTES) { "O VRM excede o limite de 100 MB." }
+                        encryptedOut.write(buffer, 0, count)
+                        onProgress(copied.coerceAtMost(totalBytes), totalBytes)
+                    }
+                }
+            }
+            require(copied == totalBytes) { "A instalação do VRM foi interrompida. Tente novamente." }
+            if (target.exists() && !target.delete()) {
+                throw IllegalStateException("Não foi possível substituir o modelo antigo.")
+            }
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
+            onProgress(totalBytes, totalBytes)
+        } catch (error: Exception) {
             temp.delete()
+            throw error
+        } finally {
+            buffered.close()
         }
     }
 
-    fun decryptToBase64(context: Context): String {
+    /** Abre o VRM descriptografado em fluxo, sem criar uma cópia inteira em RAM. */
+    fun openDecryptedStream(context: Context): InputStream {
         val file = modelFile(context)
-        if (!file.isFile || file.length() <= IV_SIZE + 16) return ""
-
-        val bytes = file.readBytes()
-        val iv = bytes.copyOfRange(0, IV_SIZE)
-        val encrypted = bytes.copyOfRange(IV_SIZE, bytes.size)
-
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            key(),
-            GCMParameterSpec(TAG_BITS, iv)
-        )
-
-        val plain = cipher.doFinal(encrypted)
-        return Base64.encodeToString(plain, Base64.NO_WRAP)
+        require(file.isFile && file.length() > IV_SIZE + 16) { "O modelo da Teto ainda não foi instalado." }
+        val input = BufferedInputStream(file.inputStream())
+        try {
+            val iv = ByteArray(IV_SIZE)
+            DataInputStream(input).readFully(iv)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
+            return CipherInputStream(input, cipher)
+        } catch (error: Exception) {
+            input.close()
+            throw error
+        }
     }
+
 }
