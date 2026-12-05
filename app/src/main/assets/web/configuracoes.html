@@ -36,20 +36,24 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
 .card.glow{box-shadow:0 0 2.375rem -0.75rem rgba(224,23,63,.6)}
 
 /* topo oval: título da página e a bola que vira a página */
-.cap{padding:0.5rem 0.25rem 0.25rem;text-align:center}
-.title{font:600 1.75rem/1 var(--display);margin-bottom:1.375rem}
-.pill{position:relative;width:78%;height:3.375rem;margin:0 auto;border-radius:1.875rem;background:#2a1318;box-shadow:inset 0 0 0 1.5px var(--wine);touch-action:none;cursor:grab}
-.ball{position:absolute;top:0.312rem;left:0.312rem;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--red);box-shadow:0 0 0 0.188rem rgba(255,255,255,.9) inset,0 0 1rem rgba(224,23,63,.7)}
-.stops{display:flex;justify-content:space-between;width:78%;margin:0.75rem auto 0;font-size:0.875rem;color:var(--mute)}
-.stops span.on{color:var(--red-hi)}
+.cap{padding:0.5rem 0.1rem 0.25rem;text-align:center}
+.title{font:600 1.75rem/1 var(--display);margin-bottom:1rem}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem;margin:0 auto;width:100%}
+.tab{min-width:0;padding:.62rem .18rem;border:1px solid var(--line);border-radius:999px;background:#211015;color:var(--mute);font-size:.72rem;font-weight:500;white-space:nowrap;transition:background .3s,border-color .3s,color .3s,transform .3s}
+.tab[aria-selected="true"]{background:linear-gradient(135deg,var(--red),var(--wine));border-color:var(--red-hi);color:#fff;box-shadow:0 0 .9rem rgba(224,23,63,.25);transform:translateY(-1px)}
+.tab:active{transform:scale(.96)}
 
 /* tambor: as páginas ficam em um cilindro que gira 360° */
-.book{position:relative;flex:1;min-height:15rem;margin-top:1.25rem;perspective:62.5rem;overflow:hidden;touch-action:pan-y;cursor:grab}
-.drum{position:absolute;inset:0;transform-style:preserve-3d}
-.page{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--panel);display:flex;flex-direction:column;justify-content:space-evenly;gap:0.75rem;padding:0.5rem 1rem;border:1.5px solid var(--line);border-radius:1.5rem}
-.snap .drum{transition:transform .55s cubic-bezier(.2,.8,.2,1)}
-.snap .ball{transition:left .45s cubic-bezier(.2,.8,.2,1)}
-.hint{margin:0.875rem 0 0;text-align:center;font-size:0.812rem;color:var(--mute)}
+.book{position:relative;flex:1;min-height:17rem;margin-top:1.05rem;perspective:70rem;perspective-origin:50% 48%;overflow:hidden;touch-action:pan-y;cursor:grab}
+.drum{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.page{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(155deg,#1b0b10,var(--panel) 65%);display:flex;flex-direction:column;justify-content:space-evenly;gap:.75rem;padding:.85rem 1rem;border:1.5px solid #51202b;border-radius:2rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 .8rem 2rem rgba(0,0,0,.18);overflow:auto}
+.snap .drum{transition:transform .9s cubic-bezier(.22,1,.36,1)}
+.hint{margin:.8rem 0 0;text-align:center;font-size:.78rem;color:var(--mute)}
+.credits-page{justify-content:flex-start;gap:.65rem;padding:1rem}
+.credit-item{padding:.62rem .75rem;border:1px solid var(--line);border-radius:1rem;background:rgba(42,19,24,.48)}
+.credit-item strong{display:block;color:var(--red-hi);font-size:.88rem;margin-bottom:.18rem}
+.credit-item small{display:block;color:var(--mute);font-size:.72rem;line-height:1.4}
+.credits-note{margin:.1rem 0 0;color:var(--mute);font-size:.7rem;line-height:1.4}
 .row{display:flex;align-items:center;gap:1rem;min-height:3.75rem}
 .row span{font-size:1.125rem;font-weight:500;line-height:1.25}
 
@@ -71,8 +75,12 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
   <section class="card glow" id="card">
     <div class="cap">
       <div class="title" id="title">Visual</div>
-      <div class="pill" id="pill"><i class="ball" id="ball"></i></div>
-      <div class="stops" id="stops"><span class="on">Visual</span><span>Cérebro</span><span>Sistema</span></div>
+      <nav class="tabs" id="tabs" aria-label="Abas de configurações">
+        <button class="tab" type="button" data-tab="0" aria-selected="true">Visual</button>
+        <button class="tab" type="button" data-tab="1" aria-selected="false">Cérebro</button>
+        <button class="tab" type="button" data-tab="2" aria-selected="false">Sistema</button>
+        <button class="tab" type="button" data-tab="3" aria-selected="false">Créditos</button>
+      </nav>
     </div>
 
     <div class="book" id="book"><div class="drum" id="drum">
@@ -91,83 +99,91 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
         <div class="row"><button class="sw" role="switch" data-k="boot" aria-label="Iniciar com o celular"></button><span>Iniciar com o celular</span></div>
         <div class="row"><button class="sw" role="switch" data-k="aviso" aria-label="Avisar quando a RAM acabar"></button><span>Avisar quando a RAM acabar</span></div>
       </div>
+      <div class="page credits-page" id="creditos">
+        <div class="credit-item"><strong>Personagem — Kasane Teto</strong><small>Créditos e titularidade da personagem: inserir a atribuição oficial indicada pelos responsáveis.</small></div>
+        <div class="credit-item"><strong>Modelo 3D</strong><small>Nome do modelo, autor(a), página de origem e licença: a preencher.</small></div>
+        <div class="credit-item"><strong>Rig, cabelo e acessórios</strong><small>Autores e fontes dos componentes: a preencher, quando aplicável.</small></div>
+        <div class="credit-item"><strong>Texturas e materiais</strong><small>Autores e fontes dos recursos utilizados: a preencher.</small></div>
+        <div class="credit-item"><strong>Voz e recursos de áudio</strong><small>Biblioteca, banco de voz ou criadores utilizados: a preencher.</small></div>
+        <div class="credit-item"><strong>Desenvolvimento</strong><small>Companion AI — projeto independente. Interface e integração desenvolvidas pelo criador do aplicativo.</small></div>
+        <p class="credits-note">Preencha cada crédito com o nome e o link exigidos pela licença. Não publique atribuições incompletas como se fossem confirmações de autoria.</p>
+      </div>
       </div>
     </div>
-    <p class="hint">Gire a bola ou arraste as opções</p>
+    <p class="hint">Toque em uma aba ou deslize para girar</p>
   </section>
 </main>
 <script>
 (function(){
-  var NAMES=['Visual','Cérebro','Sistema'], N=NAMES.length, STEP=360/N, ang=0;
+  var NAMES=['Visual','Cérebro','Sistema','Créditos'], N=NAMES.length, STEP=360/N, ang=0;
   var DEF={brilho:true,anim:true,medidor:true,emocoes:true,falar:true,lembrar:true,economia:false,boot:false,aviso:true};
   var cfg={};
   try{cfg=JSON.parse(localStorage.getItem('teto-cfg')||'{}')}catch(e){}
   function get(k){return cfg[k]===undefined?DEF[k]:cfg[k]}
   function save(){try{localStorage.setItem('teto-cfg',JSON.stringify(cfg))}catch(e){}}
 
-  var card=document.getElementById('card'), pill=document.getElementById('pill'), ball=document.getElementById('ball');
-  var title=document.getElementById('title'), stops=document.querySelectorAll('#stops span');
+  var card=document.getElementById('card');
+  var title=document.getElementById('title'), tabs=document.querySelectorAll('.tab');
   var pages=document.querySelectorAll('.page'), book=document.getElementById('book'), drum=document.getElementById('drum');
 
   function raio(){return book.clientWidth/2/Math.tan(Math.PI/N)}
   function layout(){
     var r=raio();
     for(var k=0;k<N;k++)pages[k].style.transform='rotateY('+(k*STEP)+'deg) translateZ('+r+'px)';
-    render();centro();
+    render();
   }
   function render(){
     drum.style.transform='translateZ('+(-raio())+'px) rotateY('+(-ang)+'deg)';
     var near=((Math.round(ang/STEP)%N)+N)%N;
     for(var k=0;k<N;k++){
       pages[k].style.pointerEvents=(k===near)?'auto':'none';
-      stops[k].className=(k===near)?'on':'';
+      tabs[k].setAttribute('aria-selected',k===near?'true':'false');
     }
     title.textContent=NAMES[near];
   }
-  function centro(){ball.style.left=((pill.clientWidth-ball.offsetWidth)/2)+'px'}
   function encaixa(vel){
     card.classList.add('snap');
     var alvo=ang/STEP;
     if(vel&&Math.abs(vel)>.4)alvo=vel>0?Math.ceil(alvo-.0001):Math.floor(alvo+.0001);
     ang=Math.round(alvo)*STEP;
-    render();centro();
+    render();
+  }
+  function irPara(indice){
+    var atual=Math.round(ang/STEP);
+    var destino=indice;
+    while(destino-atual>N/2)destino-=N;
+    while(destino-atual<-N/2)destino+=N;
+    card.classList.add('snap');
+    ang=destino*STEP;
+    render();
   }
 
-  /* arrastar as opções (tambor) */
-  var d={on:false,x:0,a:0,id:null,t:0,v:0,lx:0,lt:0};
-  book.addEventListener('pointerdown',function(e){d.id=e.pointerId;d.x=e.clientX;d.a=ang;d.on=false;d.lx=e.clientX;d.lt=e.timeStamp;d.v=0});
+  tabs.forEach(function(tab){
+    tab.addEventListener('click',function(){irPara(Number(tab.dataset.tab))});
+  });
+
+  /* Arraste horizontal: o painel gira como um tambor arredondado. */
+  var d={on:false,started:false,x:0,a:0,id:null,lt:0,lx:0,v:0};
+  book.addEventListener('pointerdown',function(e){
+    if(e.target.closest('button'))return;
+    d.id=e.pointerId;d.x=e.clientX;d.a=ang;d.started=false;d.lx=e.clientX;d.lt=e.timeStamp;d.v=0;
+  });
   book.addEventListener('pointermove',function(e){
     if(d.id!==e.pointerId)return;
     var dx=e.clientX-d.x;
-    if(!d.on&&Math.abs(dx)>8){d.on=true;card.classList.remove('snap');try{book.setPointerCapture(e.pointerId)}catch(_){}}
-    if(d.on){
-      ang=d.a-dx*.48;render();
+    if(!d.started&&Math.abs(dx)>7){d.started=true;card.classList.remove('snap');try{book.setPointerCapture(e.pointerId)}catch(_){}}
+    if(d.started){
+      ang=d.a-dx*.55;render();
       var dt=Math.max(1,e.timeStamp-d.lt);d.v=(e.clientX-d.lx)/dt;d.lx=e.clientX;d.lt=e.timeStamp;
     }
   });
-  function fimTambor(e){
+  function fim(e){
     if(d.id!==e.pointerId)return;
     d.id=null;
-    if(d.on){d.on=false;encaixa(-d.v)}
+    if(d.started){d.started=false;encaixa(-d.v)}
   }
-  book.addEventListener('pointerup',fimTambor);
-  book.addEventListener('pointercancel',fimTambor);
-
-  /* girar pela bola: ela volta ao centro ao soltar */
-  var g={on:false,x:0,a:0};
-  pill.addEventListener('pointerdown',function(e){
-    g.on=true;g.x=e.clientX;g.a=ang;card.classList.remove('snap');pill.setPointerCapture(e.pointerId);
-  });
-  pill.addEventListener('pointermove',function(e){
-    if(!g.on)return;
-    var dx=e.clientX-g.x, meio=(pill.clientWidth-ball.offsetWidth)/2-5;
-    var m=Math.max(-meio,Math.min(meio,dx));
-    ball.style.left=((pill.clientWidth-ball.offsetWidth)/2+m)+'px';
-    ang=g.a+dx*.9;render();
-  });
-  function fimBola(){if(!g.on)return;g.on=false;encaixa(0)}
-  pill.addEventListener('pointerup',fimBola);
-  pill.addEventListener('pointercancel',fimBola);
+  book.addEventListener('pointerup',fim);
+  book.addEventListener('pointercancel',fim);
 
   function aplica(){
     card.classList.toggle('glow',get('brilho'));
@@ -181,8 +197,8 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
   });
   window.addEventListener('resize',layout);
   aplica();layout();
+  if(location.hash==='#creditos')irPara(3);
 })();
 </script>
 </body>
-  </html>
-  
+</html>
