@@ -6,25 +6,29 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.net.TrafficStats
+import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import org.json.JSONObject
 
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private val handler = Handler(Looper.getMainLooper())
+    private val prefs by lazy { getSharedPreferences(OverlayService.PREFS, MODE_PRIVATE) }
 
     private var ativa = false
     private var economia = false
     private var bateriaInicio = -1
-
     private var ultimoRelogio = 0L
     private var ultimoCpuMs = 0L
     private var ultimoBytes = -1L
@@ -49,6 +53,60 @@ class MainActivity : Activity() {
                 bateriaInicio = if (valor) nivelBateria() else -1
             }
         }
+
+        /** Retorna: started, stopped ou permission. */
+        @JavascriptInterface
+        fun toggleOverlay(): String {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
+                prefs.edit().putBoolean("pending_overlay_start", true).apply()
+                runOnUiThread {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                    } catch (_: Exception) {
+                        prefs.edit().putBoolean("pending_overlay_start", false).apply()
+                    }
+                }
+                return "permission"
+            }
+
+            return if (prefs.getBoolean("overlay_active", false)) {
+                val intent = Intent(this@MainActivity, OverlayService::class.java).setAction(OverlayService.ACTION_STOP)
+                startService(intent)
+                "stopped"
+            } else {
+                startOverlayService()
+                "started"
+            }
+        }
+
+        @JavascriptInterface
+        fun applyConfig(json: String) {
+            val safeJson = try {
+                val parsed = JSONObject(json)
+                parsed.toString()
+            } catch (_: Exception) {
+                return
+            }
+            prefs.edit().putString(OverlayService.KEY_CONFIG, safeJson).apply()
+            if (prefs.getBoolean("overlay_active", false)) {
+                val intent = Intent(this@MainActivity, OverlayService::class.java)
+                    .setAction(OverlayService.ACTION_CONFIG)
+                    .putExtra(OverlayService.EXTRA_CONFIG, safeJson)
+                try { startService(intent) } catch (_: Exception) { }
+            }
+        }
+
+        @JavascriptInterface
+        fun overlayPermissionGranted(): Boolean {
+            return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun overlayIsActive(): Boolean = prefs.getBoolean("overlay_active", false)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +115,7 @@ class MainActivity : Activity() {
         web.setBackgroundColor(Color.BLACK)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.allowFileAccess = true
         web.addJavascriptInterface(Ponte(), "TetoNative")
         web.loadUrl("file:///android_asset/web/index.html")
         setContentView(web)
@@ -67,6 +126,14 @@ class MainActivity : Activity() {
         ultimoRelogio = 0L
         ultimoBytes = -1L
         handler.post(laco)
+
+        if (prefs.getBoolean("pending_overlay_start", false)) {
+            prefs.edit().putBoolean("pending_overlay_start", false).apply()
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+                startOverlayService()
+            }
+        }
+        atualizarEstadoNaTela()
     }
 
     override fun onPause() {
@@ -76,6 +143,21 @@ class MainActivity : Activity() {
 
     override fun onBackPressed() {
         if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    private fun startOverlayService() {
+        val intent = Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_START)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+        prefs.edit().putBoolean("overlay_active", true).apply()
+        atualizarEstadoNaTela()
+    }
+
+    private fun atualizarEstadoNaTela() {
+        if (!::web.isInitialized) return
+        val ativo = prefs.getBoolean("overlay_active", false)
+        web.post {
+            web.evaluateJavascript("window.TetoHomeSetActive && window.TetoHomeSetActive($ativo)", null)
+        }
     }
 
     private fun nivelBateria(): Int {
@@ -99,7 +181,6 @@ class MainActivity : Activity() {
         val agora = SystemClock.elapsedRealtime()
         val cpuMs = Process.getElapsedCpuTime()
         val dt = (agora - ultimoRelogio).coerceAtLeast(1L)
-
         val cpu = if (ultimoRelogio == 0L) 0.0
         else ((cpuMs - ultimoCpuMs) * 100.0 / dt).coerceIn(0.0, 100.0)
 
@@ -128,6 +209,6 @@ class MainActivity : Activity() {
         val js = "window.TetoStats&&TetoStats.update({" +
                 "ramTeto:$teto,ramLivre:$livre,ramTotal:$total," +
                 "cpu:$cpu,bateria:$gasta,rede:$rede,redeKbps:$kbps})"
-        web.evaluateJavascript(js, null)
+        if (::web.isInitialized) web.evaluateJavascript(js, null)
     }
 }
