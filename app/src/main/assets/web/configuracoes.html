@@ -141,6 +141,7 @@
     c.toggle('sem-brilho',!e.brilho);
     traduz();
     if(window.TetoNative&&TetoNative.setEconomia){try{TetoNative.setEconomia(!!e.economia)}catch(_){}}
+    if(window.TetoNative&&TetoNative.applyConfig){try{TetoNative.applyConfig(JSON.stringify(e))}catch(_){}}
     try{window.dispatchEvent(new CustomEvent('teto-config',{detail:e}))}catch(_){}
   }
   window.TetoConfig={DEF:DEF,K:K,get:get,set:set,efetivo:efetivo,apply:apply,t:t,lang:lang,traduz:traduz};
@@ -280,120 +281,4 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
         <div class="row" data-eco><button class="sw" role="switch" data-k="bloom" data-i18n-aria="k.bloom" aria-label="Brilho no modelo"></button><span data-i18n="k.bloom">Brilho no modelo</span></div>
       </div>
       <div class="page dense" id="otimizacao">
-        <div class="row"><button class="sw" role="switch" data-k="economia" data-i18n-aria="k.economia" aria-label="Economia total de bateria"></button><span data-i18n="k.economia">Economia total de bateria</span></div>
-        <div class="eco-box">
-          <p class="note" data-i18n="eco.note">Ao ligar, a Teto roda no mínimo: resolução 50%, 30 FPS, sem sombras, bordas suavizadas, brilho e animações, e as medições de consumo ficam mais espaçadas.</p>
-        </div>
-      </div>
-      </div>
-    </div>
-    <p class="hint" data-i18n="hint">Toque em uma aba ou deslize para girar</p>
-  </section>
-</main>
-<script>
-(function(){
-  var KEYS=['tab.visual','tab.brain','tab.system','tab.video','tab.opt'], N=KEYS.length, STEP=360/N, ang=0;
-  var card=document.getElementById('card');
-  var title=document.getElementById('title'), tabs=document.querySelectorAll('.tab');
-  var pages=document.querySelectorAll('.page'), book=document.getElementById('book'), drum=document.getElementById('drum');
-
-  function raio(){return book.clientWidth/2/Math.tan(Math.PI/N)}
-  function layout(){
-    var r=raio();
-    for(var k=0;k<N;k++)pages[k].style.transform='rotateY('+(k*STEP)+'deg) translateZ('+r+'px)';
-    render();
-  }
-  function render(){
-    drum.style.transform='translateZ('+(-raio())+'px) rotateY('+(-ang)+'deg)';
-    var near=((Math.round(ang/STEP)%N)+N)%N;
-    for(var k=0;k<N;k++){
-      pages[k].style.pointerEvents=(k===near)?'auto':'none';
-      tabs[k].setAttribute('aria-selected',k===near?'true':'false');
-    }
-    title.textContent=TetoConfig.t(KEYS[near]);
-  }
-  function encaixa(vel){
-    card.classList.add('snap');
-    var alvo=ang/STEP;
-    if(vel&&Math.abs(vel)>.4)alvo=vel>0?Math.ceil(alvo-.0001):Math.floor(alvo+.0001);
-    ang=Math.round(alvo)*STEP;
-    render();
-  }
-  function irPara(indice){
-    var atual=Math.round(ang/STEP);
-    var destino=indice;
-    while(destino-atual>N/2)destino-=N;
-    while(destino-atual<-N/2)destino+=N;
-    card.classList.add('snap');
-    ang=destino*STEP;
-    render();
-  }
-
-  tabs.forEach(function(tab){
-    tab.addEventListener('click',function(){irPara(Number(tab.dataset.tab))});
-  });
-
-  /* Arraste: horizontal gira o tambor; vertical rola a página (feito à mão,
-     porque o navegador não pode "roubar" o gesto no meio e cancelar o giro). */
-  var d={id:null,x:0,y:0,ly:0,a:0,mode:null,s:[]};
-  function paginaAtual(){return pages[((Math.round(ang/STEP)%N)+N)%N]}
-  book.addEventListener('pointerdown',function(e){
-    if(e.target.closest('button'))return;
-    d.id=e.pointerId;d.x=e.clientX;d.y=e.clientY;d.ly=e.clientY;d.a=ang;d.mode=null;
-    d.s=[{x:e.clientX,t:e.timeStamp}];
-  });
-  book.addEventListener('pointermove',function(e){
-    if(d.id!==e.pointerId)return;
-    var dx=e.clientX-d.x, dy=e.clientY-d.y;
-    if(!d.mode&&(Math.abs(dx)>6||Math.abs(dy)>6)){
-      d.mode=Math.abs(dx)>=Math.abs(dy)*.6?'h':'v'; /* tolera swipe inclinado */
-      if(d.mode==='h'){card.classList.remove('snap');try{book.setPointerCapture(e.pointerId)}catch(_){}}
-    }
-    if(d.mode==='h'){
-      ang=d.a-dx*.55;render();
-      d.s.push({x:e.clientX,t:e.timeStamp});
-      while(d.s.length>2&&e.timeStamp-d.s[0].t>120)d.s.shift();
-    }else if(d.mode==='v'){
-      paginaAtual().scrollTop-=(e.clientY-d.ly);d.ly=e.clientY;
-    }
-  });
-  function fim(e){
-    if(d.id!==e.pointerId)return;
-    d.id=null;
-    if(d.mode!=='h'){d.mode=null;return}
-    d.mode=null;
-    var base=Math.round(d.a/STEP), prog=(ang-d.a)/STEP, alvo=base;
-    var f=d.s[0], l=d.s[d.s.length-1], v=l.t>f.t?(l.x-f.x)/(l.t-f.t):0; /* px/ms */
-    if(Math.abs(v)>.25)alvo=base+(v<0?1:-1);          /* arremesso rápido */
-    else if(Math.abs(prog)>.2)alvo=base+(prog>0?1:-1); /* arrastou o suficiente */
-    card.classList.add('snap');
-    ang=alvo*STEP;
-    render();
-  }
-  book.addEventListener('pointerup',fim);
-  book.addEventListener('pointercancel',fim);
-
-  function aplica(){
-    var e=TetoConfig.efetivo();
-    card.classList.toggle('glow',e.brilho);
-    document.querySelectorAll('.sw').forEach(function(b){b.setAttribute('aria-checked',e[b.dataset.k])});
-    document.querySelectorAll('[data-seg]').forEach(function(b){b.setAttribute('aria-checked',String(e[b.dataset.seg])===b.dataset.v)});
-    document.querySelectorAll('[data-eco]').forEach(function(el){el.classList.toggle('locked',e.economia)});
-    document.getElementById('videoLock').hidden=!e.economia;
-  }
-  document.querySelectorAll('.sw').forEach(function(b){
-    b.addEventListener('click',function(){TetoConfig.set(b.dataset.k,!TetoConfig.get(b.dataset.k));aplica()});
-  });
-  document.querySelectorAll('[data-seg]').forEach(function(b){
-    b.addEventListener('click',function(){var v=b.dataset.v;TetoConfig.set(b.dataset.seg,isNaN(v)?v:Number(v));aplica()});
-  });
-  document.getElementById('back').addEventListener('click',function(){
-    if(history.length>1){history.back()}else{location.href='index.html'}
-  });
-  window.addEventListener('resize',layout);
-  window.addEventListener('teto-config',render);
-  aplica();layout();
-})();
-</script>
-</body>
-</html>
+        <div class="row"><button class="sw" role="switch" data-k="economia" data-i18n-aria="k.economia" aria-label="Economia total de bateria"></button><span data-i18n="k.economia">Economia total d
