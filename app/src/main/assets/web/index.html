@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Teto — tela inicial</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌀%3C/text%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<script>
+(function(){function a(){var k=Math.min(innerWidth/390,innerHeight/760);k=Math.max(.8,Math.min(1.3,k));document.documentElement.style.fontSize=(16*k)+'px'}a();addEventListener('resize',a);addEventListener('orientationchange',a)})();
+</script>
 <style>
 :root{
   color-scheme:dark;
@@ -19,52 +23,55 @@
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
+*{-webkit-tap-highlight-color:transparent}
+button{-webkit-user-select:none;user-select:none;outline:none}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);min-height:100vh;display:flex;justify-content:center}
-.app{width:100%;max-width:440px;padding:18px 16px 28px;display:flex;flex-direction:column;gap:14px}
-header{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px}
-h1{font:800 22px/1 var(--display);margin:0;letter-spacing:.02em}
-header span{color:var(--mute);font-size:13px}
+.app{width:100%;max-width:27.5rem;padding:1.125rem 1rem 1.75rem;display:flex;flex-direction:column;gap:0.875rem}
+header{display:flex;align-items:baseline;justify-content:space-between;padding:0 0.25rem}
+h1{font:800 1.375rem/1 var(--display);margin:0;letter-spacing:.02em}
+header span{color:var(--mute);font-size:0.812rem}
 
+/* Começar: o card principal, forma orgânica como no esboço */
 .start{position:relative;border:0;cursor:pointer;color:var(--ink);text-align:center;
-  width:58%;margin:0 auto;aspect-ratio:1/1;border-radius:28px;
+  width:58%;margin:0 auto;aspect-ratio:1/1;border-radius:1.75rem;
   background:var(--panel);
-  box-shadow:inset 0 0 0 2px var(--red),0 0 36px -10px rgba(224,23,63,.5);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:transform .15s}
+  box-shadow:inset 0 0 0 2px var(--red),0 0 2.25rem -0.625rem rgba(224,23,63,.5);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;transition:transform .15s}
 .play{display:grid;place-items:center}
-.play svg{width:48px;height:48px;margin-left:5px;fill:#fff}
+.play svg{width:3rem;height:3rem;margin-left:0.312rem;fill:#fff}
 .start:active{transform:scale(.98)}
-.start .label{position:relative;z-index:1;font:800 16px/1 var(--display)}
-.start:focus-visible,.gear:focus-visible{outline:3px solid var(--red-hi);outline-offset:4px}
-.start[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--red-hi),0 0 40px -8px rgba(224,23,63,.8)}
+.start .label{position:relative;z-index:1;font:800 1rem/1 var(--display)}
+.start:focus-visible,.gear:focus-visible{outline:0.188rem solid var(--red-hi);outline-offset:0.25rem}
+.start[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--red-hi),0 0 2.5rem -0.5rem rgba(224,23,63,.8)}
 
-.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
-.col{display:flex;flex-direction:column;gap:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:16px}
-h2{font:500 13px/1.2 var(--display);margin:0 0 12px;color:var(--red-hi)}
+.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:0.875rem;align-items:start}
+.col{display:flex;flex-direction:column;gap:0.875rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:1.375rem;padding:1rem}
+h2{font:500 0.812rem/1.2 var(--display);margin:0 0 0.75rem;color:var(--red-hi)}
 
-.gear{height:84px;border-radius:22px;border:1px solid var(--red);background:var(--panel);display:grid;place-items:center;cursor:pointer;color:var(--red-hi)}
-.gear svg{width:38px;height:38px;transition:transform .5s}
+.gear{height:5.25rem;border-radius:1.375rem;border:1px solid var(--red);background:var(--panel);display:grid;place-items:center;cursor:pointer;color:var(--red-hi)}
+.gear svg{width:2.375rem;height:2.375rem;transition:transform .5s}
 .gear:active svg{transform:rotate(90deg)}
 
-.bar{margin-bottom:12px}
+.bar{margin-bottom:0.75rem}
 .bar:last-child{margin-bottom:0}
-.bar div.row{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:5px}
-.track{height:9px;border-radius:9px;background:#2a1318;overflow:hidden}
-.fill{height:100%;border-radius:9px;background:linear-gradient(90deg,var(--wine),var(--red));transition:width .8s}
+.bar div.row{display:flex;justify-content:space-between;font-size:0.75rem;color:var(--mute);margin-bottom:0.312rem}
+.track{height:0.562rem;border-radius:0.562rem;background:#2a1318;overflow:hidden}
+.fill{height:100%;border-radius:0.562rem;background:linear-gradient(90deg,var(--wine),var(--red));transition:width .8s}
 
-.ram b{display:block;font:800 30px/1 var(--display);margin-bottom:4px}
-.ram small{color:var(--mute);font-size:12px}
-.ram .track{margin:12px 0 8px}
-.ram .phone{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute)}
-.chip{margin-top:12px;font-size:12px;line-height:1.4;padding:9px 11px;border-radius:12px;background:#220c11;color:var(--ink)}
+.ram b{display:block;font:800 1.875rem/1 var(--display);margin-bottom:0.25rem}
+.ram small{color:var(--mute);font-size:0.75rem}
+.ram .track{margin:0.75rem 0 0.5rem}
+.ram .phone{display:flex;justify-content:space-between;font-size:0.719rem;color:var(--mute)}
+.chip{margin-top:0.75rem;font-size:0.75rem;line-height:1.4;padding:0.562rem 0.688rem;border-radius:0.75rem;background:#220c11;color:var(--ink)}
 .chip.warn{box-shadow:inset 0 0 0 1px var(--wine)}
 .chip.bad{box-shadow:inset 0 0 0 1px var(--red);color:var(--red-hi)}
 
-.credits p{margin:0 0 9px;font-size:13px;line-height:1.35;color:var(--ink)}
-.credits p span{display:block;color:var(--mute);font-size:11.5px}
+.credits p{margin:0 0 0.562rem;font-size:0.812rem;line-height:1.35;color:var(--ink)}
+.credits p span{display:block;color:var(--mute);font-size:0.719rem}
 .credits p:last-child{margin:0}
 
-#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--red);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;pointer-events:none;transition:.25s}
+#toast{position:fixed;left:50%;bottom:calc(1.5rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(1.25rem);background:var(--red);color:#fff;padding:0.625rem 1rem;border-radius:0.875rem;font-size:0.812rem;opacity:0;pointer-events:none;transition:.25s}
 #toast.on{opacity:1;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -117,6 +124,7 @@ h2{font:500 13px/1.2 var(--display);margin:0 0 12px;color:var(--red-hi)}
   function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){el.classList.remove('on')},1600)}
   var real=false;
   function $(id){return document.getElementById(id)}
+  /* s = {ramTeto, ramLivre, ramTotal (MB), cpu, bateria, rede (%)} */
   function show(s){
     $('ram').textContent=Math.round(s.ramTeto);
     $('ramFree').textContent=Math.round(s.ramLivre)+' MB livres';
@@ -134,6 +142,7 @@ h2{font:500 13px/1.2 var(--display);margin:0 0 12px;color:var(--red-hi)}
     else if(livrePct>=15){c.className='chip warn';c.textContent='Memória no limite. A Teto usa '+parte+'% do que está em uso.'}
     else{c.className='chip bad';c.textContent='Pouca memória livre. A Teto usa '+parte+'% do que está em uso.'}
   }
+  /* O app Android chama: TetoStats.update({...}) com os valores reais */
   window.TetoStats={update:function(s){real=true;show(s)}};
   function tick(){
     if(real)return;
@@ -154,9 +163,9 @@ h2{font:500 13px/1.2 var(--display);margin:0 0 12px;color:var(--red-hi)}
     if(window.TetoNative){try{TetoNative.setAtiva(on)}catch(e){}}
     tick();
   });
-  document.getElementById('gear').addEventListener('click',function(){toast('Configurações: próxima etapa')});
+  document.getElementById('gear').addEventListener('click',function(){location.href='configuracoes.html'});
   tick(); timer=setInterval(tick,2500);
 })();
 </script>
 </body>
-      </html>
+</html>
