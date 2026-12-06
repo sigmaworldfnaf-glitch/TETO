@@ -43,6 +43,8 @@
   var down=false, moved=false, sx=0, lastX=0, lastY=0, pid=null, startAng=0, t0=0;
   var K=(180/Math.PI)*1.2;               /* graus por pixel (1:1 com leve reforço) */
   book.addEventListener('pointerdown',function(e){
+    /* o controle de tamanho cuida do próprio arrasto: não gira o tambor */
+    if(e.target.closest&&e.target.closest('input[type=range]'))return;
     down=true; moved=false; sx=lastX=e.clientX; lastY=e.clientY; pid=e.pointerId;
     startAng=ang; t0=Date.now();
   });
@@ -92,6 +94,20 @@
     });
   });
 
+  /* tamanho da Teto: o botão atualiza ao vivo enquanto arrasta */
+  var sz=$('size'), szVal=$('sizeVal'), szT=0, szPend=null, szDrag=false;
+  function szPaint(v){szVal.textContent=v+'%'; sz.style.setProperty('--p',((v-50)/100*100)+'%')}
+  sz.addEventListener('pointerdown',function(){szDrag=true});
+  ['pointerup','pointercancel'].forEach(function(n){sz.addEventListener(n,function(){szDrag=false})});
+  sz.addEventListener('input',function(){
+    var v=Number(sz.value); szPaint(v);
+    var now=Date.now();
+    clearTimeout(szPend);
+    if(now-szT>=80){szT=now;C.set('tamanho',v)}
+    else szPend=setTimeout(function(){szT=Date.now();C.set('tamanho',v)},80);
+  });
+  sz.addEventListener('change',function(){clearTimeout(szPend);C.set('tamanho',Number(sz.value))});
+
   function render(){
     var e=C.efetivo();
     document.querySelectorAll('.sw[data-k]').forEach(function(b){
@@ -102,6 +118,7 @@
     });
     document.querySelectorAll('[data-eco]').forEach(function(el){el.classList.toggle('locked',!!e.economia)});
     $('videoLock').hidden=!e.economia;
+    if(!szDrag){var tv=Number(e.tamanho)||100; sz.value=tv; szPaint(tv)}
     $('card').classList.toggle('glow',!!e.brilho);
     marcaAba();
   }
@@ -127,3 +144,4 @@
   layout(); render();
 })();
 /* FIM configuracoes.js */
+                        
