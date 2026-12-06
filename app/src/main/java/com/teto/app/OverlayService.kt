@@ -72,12 +72,16 @@ class OverlayService : Service() {
     private var deviceIsLowRam = false
     private var lastReportedWalking = false
     private var lastReportedDirection = 1
+    private var lastAppliedX = Int.MIN_VALUE
+    private var lastAppliedY = Int.MIN_VALUE
+    private var lastAppliedW = -1
+    private var lastAppliedH = -1
 
     private val physicsLoop = object : Runnable {
         override fun run() {
             tickPhysics()
-            val auto = config.optBoolean("autoPerformance", true)
-            val fps = if (auto && deviceIsLowRam) 30 else config.optInt("fps", if (auto) 30 else 60).coerceIn(30, 60)
+            // Respeita o FPS escolhido nas configurações (a Economia já envia 30).
+            val fps = config.optInt("fps", 60).coerceIn(30, 60)
             handler.postDelayed(this, if (fps <= 30) 33L else 16L)
         }
     }
@@ -209,12 +213,7 @@ class OverlayService : Service() {
 
     private fun attachOverlay() {
         readDisplayBounds()
-        val minSideDp = min(screenWidth, screenHeight) / density
-        val widthDp = min(260f, max(150f, minSideDp * 0.62f))
-        val heightDp = min(460f, max(270f, (screenHeight / density) * 0.56f))
-        windowWidth = min((widthDp * density).toInt(), (screenWidth * 0.90f).toInt()).coerceAtLeast(1)
-        windowHeight = min((heightDp * density).toInt(), (screenHeight * 0.78f).toInt()).coerceAtLeast(1)
-        maxY = max(minY, screenHeight - windowHeight - (navigationBarHeight()))
+        computeWindowSize()
         x = ((screenWidth - windowWidth) / 2f).coerceAtLeast(0f)
         y = minY.toFloat()
 
@@ -310,6 +309,39 @@ class OverlayService : Service() {
         }
     }
 
+    /**
+     * Tamanho da janela = tamanho base (pela tela) x escala escolhida em
+     * Configurações > Visual > "Tamanho da Teto" (50% a 150%). A escala é limitada
+     * para que a janela inteira caiba na tela sem deformar a proporção.
+     */
+    private fun computeWindowSize() {
+        val minSideDp = min(screenWidth, screenHeight) / density
+        val baseW = min(260f, max(150f, minSideDp * 0.62f)) * density
+        val baseH = min(460f, max(270f, (screenHeight / density) * 0.56f)) * density
+        val wanted = config.optInt("tamanho", 100).coerceIn(50, 150) / 100f
+        val fit = min(screenWidth * 0.90f / baseW, screenHeight * 0.78f / baseH)
+        val scale = min(wanted, fit)
+        windowWidth = (baseW * scale).toInt().coerceAtLeast(1)
+        windowHeight = (baseH * scale).toInt().coerceAtLeast(1)
+        maxY = max(minY, screenHeight - windowHeight - navigationBarHeight())
+    }
+
+    /** Aplica ao vivo uma nova escala, mantendo a Teto centralizada e no chão. */
+    private fun applyWindowSizeFromConfig() {
+        if (!attached) return
+        val oldW = windowWidth
+        val oldH = windowHeight
+        val oldMaxY = maxY
+        computeWindowSize()
+        if (oldW == windowWidth && oldH == windowHeight) return
+        windowParams?.width = windowWidth
+        windowParams?.height = windowHeight
+        val wasOnFloor = y >= oldMaxY - 2f
+        x = (x + (oldW - windowWidth) / 2f).coerceIn(0f, max(0, screenWidth - windowWidth).toFloat())
+        y = if (wasOnFloor) maxY.toFloat() else y.coerceIn(minY.toFloat(), maxY.toFloat())
+        updateWindowPosition()
+    }
+
     private fun readDisplayBounds() {
         density = resources.displayMetrics.density.coerceAtLeast(1f)
         val metrics = DisplayMetrics()
@@ -396,9 +428,7 @@ class OverlayService : Service() {
         val oldH = screenHeight
         readDisplayBounds()
         if (oldW != screenWidth || oldH != screenHeight) {
-            val minSideDp = min(screenWidth, screenHeight) / density
-            windowWidth = min((min(260f, max(150f, minSideDp * 0.62f)) * density).toInt(), (screenWidth * 0.90f).toInt()).coerceAtLeast(1)
-            windowHeight = min((min(460f, max(270f, (screenHeight / density) * 0.56f)) * density).toInt(), (screenHeight * 0.78f).toInt()).coerceAtLeast(1)
+            computeWindowSize()
             windowParams?.width = windowWidth
             windowParams?.height = windowHeight
             maxY = max(minY, screenHeight - windowHeight - navigationBarHeight())
@@ -413,6 +443,11 @@ class OverlayService : Service() {
         val view = root ?: return
         params.x = x.toInt()
         params.y = y.toInt()
+        // Só reposiciona a janela quando algo mudou (economiza CPU com a Teto parada).
+        if (params.x == lastAppliedX && params.y == lastAppliedY &&
+            params.width == lastAppliedW && params.height == lastAppliedH) return
+        lastAppliedX = params.x; lastAppliedY = params.y
+        lastAppliedW = params.width; lastAppliedH = params.height
         try { windowManager.updateViewLayout(view, params) } catch (_: Exception) { }
     }
 
@@ -424,6 +459,7 @@ class OverlayService : Service() {
     private fun applyConfig(json: String) {
         config = try { JSONObject(json) } catch (_: Exception) { return }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_CONFIG, config.toString()).apply()
+        applyWindowSizeFromConfig()
         sendConfigToRenderer()
     }
 
@@ -443,22 +479,4 @@ class OverlayService : Service() {
         handler.removeCallbacks(physicsLoop)
         val view = root
         if (view != null && attached) {
-            try { windowManager.removeView(view) } catch (_: Exception) { }
-        }
-        try { characterView?.destroy() } catch (_: Exception) { }
-        root = null
-        characterView = null
-        windowParams = null
-        attached = false
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_active", false).apply()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-        else stopForeground(true)
-    }
-
-    override fun onDestroy() {
-        stopOverlay()
-        super.onDestroy()
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-}
+            try { wi
