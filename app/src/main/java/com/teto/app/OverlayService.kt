@@ -479,4 +479,22 @@ class OverlayService : Service() {
         handler.removeCallbacks(physicsLoop)
         val view = root
         if (view != null && attached) {
-            try { wi
+            try { windowManager.removeView(view) } catch (_: Exception) { }
+        }
+        try { characterView?.destroy() } catch (_: Exception) { }
+        root = null
+        characterView = null
+        windowParams = null
+        attached = false
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_active", false).apply()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+        else stopForeground(true)
+    }
+
+    override fun onDestroy() {
+        stopOverlay()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
