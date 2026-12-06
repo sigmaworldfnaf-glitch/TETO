@@ -67,9 +67,13 @@ class MainActivity : Activity() {
             }
         }
 
-        /** Retorna: started, stopped ou permission. */
+        /** true se o VRM já está salvo (e íntegro) no armazenamento privado. */
         @JavascriptInterface
         fun isModelInstalled(): Boolean = VrmEncryption.hasModel(this@MainActivity)
+
+        /** Tamanho do VRM salvo em bytes, ou -1 se não houver modelo. */
+        @JavascriptInterface
+        fun modelSizeBytes(): Long = VrmEncryption.modelSizeBytes(this@MainActivity)
 
         @JavascriptInterface
         fun installModel(): String {
@@ -168,6 +172,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Cria automaticamente a pasta privada do modelo (filesDir/secure).
+        try { VrmEncryption.ensureStorage(this) } catch (_: Exception) { }
         web = WebView(this)
         web.setBackgroundColor(Color.BLACK)
         web.settings.javaScriptEnabled = true
