@@ -75,6 +75,11 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .sem-anim .drum{transition:none!important}
 .book{touch-action:none}
+.group .lbl{display:flex;justify-content:space-between;align-items:baseline}
+.group .lbl b{color:var(--red-hi);font-weight:600}
+#size{-webkit-appearance:none;appearance:none;width:100%;height:2.5rem;background:transparent;touch-action:none;margin:0}
+#size::-webkit-slider-runnable-track{height:.7rem;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--wine);background:linear-gradient(90deg,var(--red) var(--p,50%),#2a1318 var(--p,50%))}
+#size::-webkit-slider-thumb{-webkit-appearance:none;width:1.9rem;height:1.9rem;margin-top:-.6rem;border-radius:50%;background:var(--red-hi);border:2px solid #fff3;box-shadow:0 0 .8rem rgba(224,23,63,.5)}
 </style>
 </head>
 <body>
@@ -97,7 +102,12 @@ h1{font:600 1.5rem/1 var(--display);margin:0}
     </div>
 
     <div class="book" id="book"><div class="drum" id="drum">
-      <div class="page">
+      <div class="page dense">
+        <div class="group">
+          <div class="lbl"><span data-i18n="size.label">Tamanho da Teto</span> <b id="sizeVal">100%</b></div>
+          <input type="range" id="size" min="50" max="150" step="5" value="100" data-i18n-aria="size.aria" aria-label="Tamanho da Teto">
+          <small data-i18n="size.hint">Arraste até ficar do tamanho ideal. Ela muda ao vivo.</small>
+        </div>
         <div class="row"><button class="sw" role="switch" data-k="brilho" data-i18n-aria="k.brilho" aria-label="Brilho vermelho"></button><span data-i18n="k.brilho">Brilho vermelho</span></div>
         <div class="row"><button class="sw" role="switch" data-k="anim" data-i18n-aria="k.anim" aria-label="Animações da tela"></button><span data-i18n="k.anim">Animações da tela</span></div>
         <div class="row"><button class="sw" role="switch" data-k="medidor" data-i18n-aria="k.medidor" aria-label="Mostrar medidor de RAM"></button><span data-i18n="k.medidor">Mostrar medidor de RAM</span></div>
