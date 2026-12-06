@@ -411,8 +411,14 @@ function setupProceduralBones() {
 }
 
 async function loadModel() {
-  // Etapa 1: solicitar ao Android o VRM já descriptografado.
-  showMessage('1/3 - Conectando ao modelo...');
+  // Etapa 1: confirmar que o VRM já está salvo no celular (baixado na primeira abertura).
+  showMessage('1/3 - Procurando o modelo salvo no celular...');
+
+  if (bridge?.isModelInstalled && !bridge.isModelInstalled()) {
+    throw new Error(
+      'Modelo não instalado. Abra o app Teto e toque em "Ativar Teto" para baixá-lo.'
+    );
+  }
 
   let response;
 
@@ -436,8 +442,8 @@ async function loadModel() {
     );
   }
 
-  // Etapa 2: baixar o VRM mostrando ao usuário quantos MB já chegaram.
-  showMessage('2/3 - Preparando download...');
+  // Etapa 2: ler o VRM do armazenamento privado (sem baixar de novo), mostrando os MB.
+  showMessage('2/3 - Lendo o modelo do armazenamento...');
 
   const contentLength = Number(response.headers.get('content-length') || 0);
   const reader = response.body?.getReader();
@@ -465,11 +471,11 @@ async function loadModel() {
           );
 
           showMessage(
-            `2/3 - Baixando modelo: ${receivedMB} MB / ${totalMB} MB (${percent}%)`
+            `2/3 - Lendo modelo: ${receivedMB} MB / ${totalMB} MB (${percent}%)`
           );
         } else {
           showMessage(
-            `2/3 - Baixando modelo: ${receivedMB} MB recebidos`
+            `2/3 - Lendo modelo: ${receivedMB} MB`
           );
         }
       }
@@ -489,7 +495,7 @@ async function loadModel() {
     original = await response.arrayBuffer();
 
     const receivedMB = (original.byteLength / (1024 * 1024)).toFixed(2);
-    showMessage(`2/3 - Download recebido: ${receivedMB} MB`);
+    showMessage(`2/3 - Modelo lido: ${receivedMB} MB`);
   }
 
   if (!original || original.byteLength === 0) {
@@ -793,4 +799,4 @@ async function init() {
 }
 
 init();
-            
+
