@@ -19,6 +19,11 @@ let pointer = null;
 let samples = [];
 let rendererAntialias = null;
 let animBones = {};
+let staticPoseDirty = true;
+// Ângulo (rad) para baixar os braços da pose em T. Se no seu modelo os braços
+// subirem em vez de descer, troque ARM_SIGN para -1.
+const ARM_SIGN = 1;
+const ARM_REST = 1.15 * ARM_SIGN;
 let keyLight = null;
 let motionDirection = 1;
 let deviceProfile = { totalRamMb: 4096, cores: 4, lowRam: false };
@@ -43,15 +48,9 @@ function readDeviceProfile() {
     // Mantém o perfil conservador.
   }
 
-  const ram = Number(deviceProfile.totalRamMb || 4096);
-  const cores = Number(deviceProfile.cores || 4);
-
-  adaptiveLevel =
-    deviceProfile.lowRam || ram < 3500 || cores <= 4
-      ? 0
-      : (ram < 6500 || cores <= 6)
-        ? 1
-        : 2;
+  // Começa sem limite: as configurações do usuário valem. Só aparelhos
+  // marcados como "low RAM" começam num nível mais cauteloso.
+  adaptiveLevel = deviceProfile.lowRam ? 1 : 2;
 }
 
 function effectiveSettings() {
@@ -67,39 +66,30 @@ function effectiveSettings() {
     };
   }
 
-  if (!config.autoPerformance) return { ...config };
+  // Os valores escolhidos pelo usuário são sempre a base.
+  const user = { ...DEFAULTS, ...config };
 
-  const profiles = [
-    {
-      resolucao: 55,
-      fps: 30,
-      sombras: false,
-      bordas: false,
-      bloom: false,
-      brilho: false,
-      anim: true
-    },
-    {
-      resolucao: 75,
-      fps: 30,
-      sombras: false,
-      bordas: false,
-      bloom: false,
-      brilho: true,
-      anim: true
-    },
-    {
-      resolucao: 100,
-      fps: 60,
-      sombras: true,
-      bordas: true,
-      bloom: true,
-      brilho: true,
-      anim: true
-    }
+  if (!user.autoPerformance) return user;
+
+  // Ajuste automático: apenas REDUZ abaixo do que o usuário escolheu,
+  // quando o aparelho mede quadros lentos. Nunca passa do configurado.
+  const caps = [
+    { resolucao: 55,  fps: 30, sombras: false, bordas: false, bloom: false, brilho: false, anim: true },
+    { resolucao: 75,  fps: 30, sombras: false, bordas: false, bloom: false, brilho: true,  anim: true },
+    { resolucao: 100, fps: 60, sombras: true,  bordas: true,  bloom: true,  brilho: true,  anim: true }
   ];
+  const cap = caps[adaptiveLevel];
 
-  return { ...profiles[adaptiveLevel] };
+  return {
+    ...user,
+    resolucao: Math.min(Number(user.resolucao), cap.resolucao),
+    fps: Math.min(Number(user.fps), cap.fps),
+    sombras: !!user.sombras && cap.sombras,
+    bordas: !!user.bordas && cap.bordas,
+    bloom: !!user.bloom && cap.bloom,
+    brilho: !!user.brilho && cap.brilho,
+    anim: !!user.anim && cap.anim
+  };
 }
 
 function applyRuntimeSettings() {
@@ -622,7 +612,12 @@ async function loadModel() {
 function animateModel(dt) {
   if (!vrm) return;
 
+  // Pose de repouso: braços para baixo (vale com ou sem animações).
+  if (animBones.leftArm) animBones.leftArm.rotation.z = -ARM_REST;
+  if (animBones.rightArm) animBones.rightArm.rotation.z = ARM_REST;
+
   if (runtime.anim) {
+    staticPoseDirty = true;
     const moving = Math.abs(window.TetoMotionSpeed || 0) > 1;
     const frequency = moving ? 8.5 : 1.8;
 
@@ -663,6 +658,19 @@ function animateModel(dt) {
     }
 
     vrm.update(dt);
+  } else if (staticPoseDirty) {
+    // Animações desligadas: zera o balanço e aplica a pose parada uma única vez.
+    for (const name of ['leftLeg', 'rightLeg', 'leftArm', 'rightArm']) {
+      if (animBones[name]) animBones[name].rotation.x = 0;
+    }
+    if (animBones.spine) animBones.spine.rotation.z = 0;
+    if (animBones.head) animBones.head.rotation.z = 0;
+    if (modelRoot) {
+      modelRoot.position.y = 0;
+      modelRoot.rotation.y = 0;
+    }
+    vrm.update(dt);
+    staticPoseDirty = false;
   }
 }
 
@@ -773,30 +781,4 @@ function endDrag(event) {
 stage.addEventListener('pointerdown', startDrag, { passive: false });
 stage.addEventListener('pointermove', moveDrag, { passive: false });
 stage.addEventListener('pointerup', endDrag, { passive: false });
-stage.addEventListener('pointercancel', endDrag, { passive: false });
-
-window.addEventListener('resize', resizeRenderer);
-
-window.TetoRenderer = { setConfig };
-
-async function init() {
-  readConfig();
-  readDeviceProfile();
-
-  runtime = effectiveSettings();
-
-  setupScene();
-  makeRenderer();
-  applyRuntimeSettings();
-
-  try {
-    await loadModel();
-    requestAnimationFrame(loop);
-  } catch (error) {
-    console.error('[Teto Overlay]', error);
-    showMessage(error?.message || 'Erro ao carregar a personagem.');
-  }
-}
-
-init();
-
+stage.addEventListener('pointercancel'
