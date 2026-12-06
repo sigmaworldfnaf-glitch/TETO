@@ -781,4 +781,30 @@ function endDrag(event) {
 stage.addEventListener('pointerdown', startDrag, { passive: false });
 stage.addEventListener('pointermove', moveDrag, { passive: false });
 stage.addEventListener('pointerup', endDrag, { passive: false });
-stage.addEventListener('pointercancel'
+stage.addEventListener('pointercancel', endDrag, { passive: false });
+
+window.addEventListener('resize', resizeRenderer);
+
+window.TetoRenderer = { setConfig };
+
+async function init() {
+  readConfig();
+  readDeviceProfile();
+
+  runtime = effectiveSettings();
+
+  setupScene();
+  makeRenderer();
+  applyRuntimeSettings();
+
+  try {
+    await loadModel();
+    requestAnimationFrame(loop);
+  } catch (error) {
+    console.error('[Teto Overlay]', error);
+    showMessage(error?.message || 'Erro ao carregar a personagem.');
+  }
+}
+
+init();
+            
