@@ -28,10 +28,20 @@
   TetoConfig.K['toast.perm']=['Permita \"Aparecer sobre outros apps\" e volte ao Teto.','Allow \"Display over other apps\", then come back to Teto.','「他のアプリの上に表示」を許可してからTetoに戻ってください。'];
   TetoConfig.K['chip.wait']=['Medindo a memória…','Measuring memory…','メモリを測定中…'];
 
+  function modelSizeText(){
+    try{
+      if(window.TetoNative&&TetoNative.modelSizeBytes){
+        var b=Number(TetoNative.modelSizeBytes());
+        if(b>0)return ' ('+(b/1048576).toFixed(1)+' MB)';
+      }
+    }catch(e){}
+    return '';
+  }
+
   function refresh(){
     start.setAttribute('aria-pressed',on?'true':'false');
     label.textContent=on?T('stop'):(installing?'Instalando…':(modelInstalled?'Ativar Teto':T('start')));
-    status.textContent=on?T('st.on'):(modelInstalled?'Modelo instalado':'Pronta quando você estiver')+' · v4';
+    status.textContent=on?T('st.on'):(modelInstalled?'Modelo instalado'+modelSizeText():'Pronta quando você estiver')+' · v4';
     var ram=document.querySelector('.ram');
     if(ram)ram.style.display=TetoConfig.efetivo().medidor?'':'none';
     if(last)show(last); else $('chip').textContent=T('chip.wait');
@@ -157,3 +167,4 @@
   syncNative();
 })();
 /* FIM index.js */
+      
