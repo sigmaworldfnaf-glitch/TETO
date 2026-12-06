@@ -93,30 +93,34 @@ class OverlayService : Service() {
                 override fun handle(path: String): android.webkit.WebResourceResponse? {
                     if (path != "teto.vrm") return null
                     return try {
-    android.webkit.WebResourceResponse(
-        "model/gltf-binary",
-        null,
-        VrmEncryption.openDecryptedStream(this@OverlayService)
-    )
-} catch (error: Exception) {
-    android.util.Log.e(
-        "TetoOverlay",
-        "Falha ao abrir o VRM",
-        error
-    )
-
-    val detail = error.message ?: error.javaClass.simpleName
-
-    android.webkit.WebResourceResponse(
-        "text/plain",
-        "UTF-8",
-        500,
-        "VRM load failed",
-        mapOf("Cache-Control" to "no-store"),
-        java.io.ByteArrayInputStream(
-            detail.toByteArray(Charsets.UTF_8)
-        )
-    )
+                        // Próximas inicializações: lê direto do armazenamento do celular.
+                        if (!VrmEncryption.hasModel(this@OverlayService)) {
+                            throw IllegalStateException(
+                                "Modelo não instalado. Abra o app Teto e toque em Ativar Teto para baixá-lo."
+                            )
+                        }
+                        val headers = mutableMapOf("Cache-Control" to "no-store")
+                        val size = VrmEncryption.modelSizeBytes(this@OverlayService)
+                        if (size > 0L) headers["Content-Length"] = size.toString()
+                        android.webkit.WebResourceResponse(
+                            "model/gltf-binary",
+                            null,
+                            200,
+                            "OK",
+                            headers,
+                            VrmEncryption.openDecryptedStream(this@OverlayService)
+                        )
+                    } catch (error: Exception) {
+                        android.util.Log.e("TetoOverlay", "Falha ao abrir o VRM", error)
+                        val detail = error.message ?: error.javaClass.simpleName
+                        android.webkit.WebResourceResponse(
+                            "text/plain",
+                            "UTF-8",
+                            500,
+                            "VRM load failed",
+                            mapOf("Cache-Control" to "no-store"),
+                            java.io.ByteArrayInputStream(detail.toByteArray(Charsets.UTF_8))
+                        )
                     }
                 }
             })
@@ -268,6 +272,7 @@ class OverlayService : Service() {
     }
 
     private inner class OverlayBridge {
+        @JavascriptInterface fun isModelInstalled(): Boolean = VrmEncryption.hasModel(this@OverlayService)
         @JavascriptInterface fun getConfigJson(): String = config.toString()
         @JavascriptInterface fun getDeviceProfileJson(): String {
             val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
