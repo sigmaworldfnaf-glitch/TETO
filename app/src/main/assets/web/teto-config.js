@@ -10,6 +10,7 @@
     resolucao:100,   /* escala de renderização do modelo 3D: 50 | 75 | 100 (%) */
     fps:60,          /* 30 | 60 */
     sombras:true,bordas:true,bloom:true,
+    tamanho:100,     /* tamanho da Teto na tela: 50 a 150 (%) */
     economia:false,  /* Otimização: economia total de bateria */
     autoPerformance:true /* Ajuste automático por memória e desempenho medido */
   };
@@ -42,6 +43,9 @@
     'k.bloom':['Brilho no modelo','Model glow','モデルの発光'],
     'k.economia':['Economia total de bateria','Full battery saving','バッテリー完全節約'],
     'lang.label':['Idioma','Language','言語'],
+    'size.label':['Tamanho da Teto','Teto size','Tetoの大きさ'],
+    'size.aria':['Tamanho da Teto','Teto size','Tetoの大きさ'],
+    'size.hint':['Arraste até ficar do tamanho ideal. Ela muda ao vivo.','Drag until it feels right. It changes live.','ちょうど良い大きさになるまでドラッグ。リアルタイムで変わります。'],
     'res.label':['Resolução do modelo','Model resolution','モデルの解像度'],
     'res.aria':['Resolução do modelo 3D','3D model resolution','3Dモデルの解像度'],
     'res.hint':['Menos pixels = menos RAM e bateria.','Fewer pixels = less RAM and battery.','ピクセルが少ないほどRAMとバッテリーを節約できます。'],
@@ -139,4 +143,5 @@
   apply();
 })();
 /* FIM teto-config.js */
-                                                       
+
+               
